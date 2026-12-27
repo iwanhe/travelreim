@@ -1,0 +1,21 @@
+[Unit]
+Description=TRAVELREIM NestJS API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=travelreim
+Group=travelreim
+WorkingDirectory=/opt/travelreim/apps/api
+EnvironmentFile=/etc/travelreim/api.env
+ExecStart=/usr/bin/node /opt/travelreim/apps/api/dist/main.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/travelreim /opt/travelreim/apps/api
+
+[Install]
+WantedBy=multi-user.target
