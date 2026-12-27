@@ -21,7 +21,7 @@ describe('personal reimbursement', () => {
   let app: NestExpressApplication;
   const tokens: Record<string, string> = {};
   const http = () => request(app.getHttpServer());
-  const as = (who = 'me') => ({ Authorization: `Bearer ${tokens[who]}` });
+  const as = (who = 'me') => ({ Cookie: tokens[who] });
   const files = () => {
     const dir = join(process.env.STORAGE_ROOT!, 'receipts');
     return existsSync(dir) ? readdirSync(dir).length : 0;
@@ -41,7 +41,12 @@ describe('personal reimbursement', () => {
     const passwordHash = await bcrypt.hash(PASSWORD, 4);
     for (const name of ['me', 'other']) {
       await prisma.user.create({ data: { name, email: `${name}@example.com`, passwordHash } });
-      tokens[name] = (await http().post('/api/auth/login').send({ email: `${name}@example.com`, password: PASSWORD }).expect(201)).body.accessToken;
+      const login = await http().post('/api/auth/login').send({ email: `${name}@example.com`, password: PASSWORD }).expect(204);
+      const cookie = login.headers['set-cookie'][0];
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/Secure/);
+      expect(cookie).toMatch(/SameSite=Strict/);
+      tokens[name] = cookie.split(';')[0];
     }
   });
   afterAll(async () => {
@@ -66,6 +71,8 @@ describe('personal reimbursement', () => {
       const [saved] = (await upload(expense.id, await image(format), `image/${format}`).expect(201)).body;
       const file = await http().get(`/api/receipts/${saved.id}/file`).set(as()).expect(200);
       expect(file.headers['content-type']).toBe('image/jpeg');
+      const thumb = await http().get(`/api/receipts/${saved.id}/file?thumb=1`).set(as()).buffer().expect(200);
+      expect(await sharp(thumb.body).metadata()).toMatchObject({ width: 240, height: 240 });
     }
     const pdf = await http().get(`/api/travels/${travel.id}/pdf?perPage=2`).set(as()).buffer().expect(200);
     expect((pdf.body as Buffer).toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3);
@@ -143,6 +150,12 @@ describe('personal reimbursement', () => {
     await upload(expense.id, await image('png'), 'image/png', 'other').expect(404);
     expect((await http().get('/api/travels').set(as('other')).expect(200)).body).toEqual([]);
     await http().get('/api/travels/not-an-id').set(as()).expect(400);
+  });
+
+  it('clears the session on logout and rejects a forged one', async () => {
+    const logout = await http().post('/api/auth/logout').expect(204);
+    expect(logout.headers['set-cookie'][0]).toMatch(/^travelreim_session=;.*1970/);
+    await http().get('/api/travels').set('Cookie', `${tokens.me}x`).expect(401);
   });
 
   it('limits login attempts per client address', async () => {

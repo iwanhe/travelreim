@@ -1,17 +1,18 @@
 # API Contract
 
-All endpoints are prefixed with `/api`. Everything except login and health requires `Authorization: Bearer <JWT>` and only reaches your own data; anything else returns 404.
+All endpoints are prefixed with `/api`. Everything except login and health requires the session cookie set by login (HttpOnly, SameSite=Strict) and only reaches your own data; anything else returns 404.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /health | Health check (public) |
 | POST | /auth/login | Login (public, 10 attempts per minute per address) |
+| POST | /auth/logout | Logout (public) |
 | GET, POST | /travels | List or create trips |
 | GET, PATCH, DELETE | /travels/:id | Read, edit or delete a trip |
 | POST | /travels/:id/expenses | Add an expense |
 | PATCH, DELETE | /expenses/:id | Edit or delete an expense |
 | POST | /expenses/:id/receipts | Upload receipts: multipart field `files`, up to 10 images of 8 MB, JPEG/PNG/WebP |
-| GET | /receipts/:id/file | View a receipt |
+| GET | /receipts/:id/file | View a receipt; `?thumb=1` returns a 240 px square |
 | DELETE | /receipts/:id | Delete a receipt |
 | GET | /travels/:id/pdf?perPage=2\|4\|6 | Generate the PDF (default 4) |
 

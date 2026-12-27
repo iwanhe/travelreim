@@ -16,7 +16,7 @@ Use VS Code Remote-SSH and edit the checkout on OCI. Do not install Docker Deskt
 ## Quick bootstrap outline
 1. Provision/verify OCI Ubuntu VM disk, memory, network and backups.
 2. Install Node.js 22 LTS, PostgreSQL, Nginx and Git natively.
-3. Create PostgreSQL DB/user and `/etc/travelreim/{api,web}.env` from `.env.example`; set strong secrets and real domains.
+3. Create PostgreSQL DB/user and `/etc/travelreim/api.env` from `.env.example`; set strong secrets and real domains.
 4. Clone this repository to `/opt/travelreim`; install dependencies with `npm ci`.
 5. Run `prisma migrate deploy` (never `db push` in production).
 6. Install systemd units and Nginx config from `deploy/`; enable services.

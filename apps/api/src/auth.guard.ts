@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { readSession } from './session';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -10,10 +11,10 @@ export class JwtAuthGuard implements CanActivate {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
     if (isPublic) return true;
     const request = context.switchToHttp().getRequest();
-    const header = request.headers.authorization as string | undefined;
-    if (!header?.startsWith('Bearer ')) throw new UnauthorizedException('Bearer token required');
+    const token = readSession(request);
+    if (!token) throw new UnauthorizedException('Login required');
     try {
-      request.user = await this.jwt.verifyAsync(header.slice(7), { secret: process.env.JWT_SECRET });
+      request.user = await this.jwt.verifyAsync(token, { secret: process.env.JWT_SECRET });
       return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired token');

@@ -1,6 +1,7 @@
-import { BadRequestException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Res, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { createHash } from 'crypto';
+import { Response } from 'express';
 import { readFile } from 'fs/promises';
 import { memoryStorage } from 'multer';
 import sharp from 'sharp';
@@ -49,9 +50,12 @@ export class ReceiptsController {
   }
 
   @Get('receipts/:id/file')
-  async file(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
+  async file(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string, @Query('thumb') thumb: string | undefined, @Res({ passthrough: true }) res: Response) {
     const receipt = await this.find(ownerId, id);
-    const data = await readFile(receiptPath(receipt.storageName)).catch(() => { throw new NotFoundException('Receipt file is missing'); });
+    const image = await readFile(receiptPath(receipt.storageName)).catch(() => { throw new NotFoundException('Receipt file is missing'); });
+    const data = thumb ? await sharp(image).resize(240, 240, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer() : image;
+    // A receipt never changes after upload, so the phone does not need to download it twice.
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
     return new StreamableFile(data, { type: receipt.mimeType, disposition: 'inline' });
   }
 

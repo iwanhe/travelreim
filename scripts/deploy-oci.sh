@@ -8,9 +8,6 @@ git reset --hard origin/main
 npm ci
 npm run prisma:generate --workspace=travelreim-api
 npm run build --workspace=travelreim-api
-set -a
-source /etc/travelreim/web.env
-set +a
 npm run build --workspace=travelreim-web
 # Production migrations only; never use prisma db push on production.
 npm run prisma:migrate:deploy --workspace=travelreim-api

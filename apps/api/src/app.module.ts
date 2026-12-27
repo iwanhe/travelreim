@@ -18,7 +18,7 @@ import { JwtAuthGuard } from './auth.guard';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
-    JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '12h') as StringValue } }),
+    JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '30d') as StringValue } }),
   ],
   controllers: [HealthController, AuthController, TravelsController, ExpensesController, ReceiptsController],
   providers: [PrismaService, PdfService, StorageService, { provide: APP_GUARD, useClass: JwtAuthGuard }],

@@ -48,7 +48,7 @@ sudo chown -R travelreim:travelreim /opt/travelreim /var/lib/travelreim
 sudo chmod 750 /var/lib/travelreim /var/lib/travelreim/receipts
 ```
 
-Create PostgreSQL role/database with a strong unique password; bind PostgreSQL to `127.0.0.1` only. Create `/etc/travelreim/api.env` and `/etc/travelreim/web.env` from `.env.example`; set `DATABASE_URL`, a cryptographically random `JWT_SECRET`, exact `WEB_ORIGIN`, and public API URL. Files must be owned by root and mode `600`.
+Create PostgreSQL role/database with a strong unique password; bind PostgreSQL to `127.0.0.1` only. Create `/etc/travelreim/api.env` from `.env.example`; set `DATABASE_URL`, a cryptographically random `JWT_SECRET`. Files must be owned by root and mode `600`.
 
 ```bash
 sudo chown root:root /etc/travelreim/*.env
