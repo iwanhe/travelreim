@@ -114,10 +114,10 @@ export function ExpenseForm({ trip, expense, onClose, onChanged }: { trip: Trip;
             <label className="button">Pilih dari galeri<input type="file" accept={ACCEPT} multiple onChange={addPhotos} disabled={!!progress} /></label>
           </div>
         </section>
+        {expense && <button type="button" className="danger" disabled={!!progress} onClick={removeExpense}>Hapus biaya</button>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="form-actions">
           <button className="primary" disabled={!!progress}>{progress || 'Simpan biaya'}</button>
-          {expense && <button type="button" className="danger" disabled={!!progress} onClick={removeExpense}>Hapus biaya</button>}
         </div>
       </form>
       {viewing && <Sheet title="Kwitansi" onClose={() => setViewing(undefined)}>

@@ -17,6 +17,7 @@ body { margin: 0; background: var(--desk); color: var(--ink); font: 400 1rem/1.4
 h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; }
 ul { list-style: none; }
 fieldset { border: 0; min-width: 0; }
+legend { padding: 0; }
 img { display: block; max-width: 100%; }
 h1 { font-size: 2rem; line-height: 1.1; font-weight: 700; font-stretch: 88%; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 h2 { font-size: 1rem; font-weight: 650; }
@@ -62,13 +63,14 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .summary { margin-bottom: 28px; }
 .summary .muted { margin-top: 4px; }
 .total { font-size: clamp(2.5rem, 12.5vw, 3.5rem); line-height: 1; font-stretch: 74%; font-weight: 700; margin: 22px 0 14px; letter-spacing: -0.01em; }
-.share { display: flex; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+.share { display: flex; flex-wrap: wrap; border-radius: 8px; overflow: hidden; }
 .share div { background: var(--sheet); padding: 10px 12px; flex-basis: 0; min-width: fit-content; }
 .share .none { opacity: 0.55; }
 .share dt { font-size: 0.875rem; }
 .share dd { font-size: 0.9375rem; font-weight: 650; font-stretch: 78%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .segments { display: flex; border: 1.5px solid var(--pen); border-radius: 6px; background: var(--paper); position: relative; margin-top: 30px; }
+.share + .segments { margin-top: 48px; }
 .segments legend { position: absolute; top: -28px; left: 0; }
 .segments label { flex: 1; min-height: 44px; display: grid; place-items: center; cursor: pointer; font-weight: 600; color: var(--pen); }
 .segments label + label { border-left: 1.5px solid var(--pen); }
@@ -87,6 +89,7 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .entry-text { flex: 1; min-width: 0; }
 .entry-text > span { display: block; font-weight: 550; overflow-wrap: anywhere; }
 .entry-text small { font-size: 0.875rem; }
+.expenses > .danger { padding: 0; }
 .print .button { width: 100%; margin-top: 12px; }
 
 .sheet { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; padding: 0 18px; background: var(--desk); color: var(--ink); overscroll-behavior: contain; }
@@ -113,6 +116,8 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .photo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .photo-buttons .button { padding: 0 8px; position: relative; }
 .form .error { margin: 0; }
+/* Deleting stays out of the sticky area, away from the save button. */
+.form > .danger { justify-self: start; padding: 0; }
 .form-actions { position: sticky; bottom: 0; display: grid; gap: 4px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--desk); }
 .viewer img { margin: 0 auto; max-height: calc(100dvh - 150px); }
 

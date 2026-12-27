@@ -38,3 +38,5 @@ jobs:
       - name: systemd entry point exists
         run: test -f apps/api/dist/main.js
       - run: npm run build --workspace=travelreim-web
+      - run: npx playwright install --with-deps chromium
+      - run: npm test --workspace=travelreim-web

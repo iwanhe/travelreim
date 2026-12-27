@@ -10,7 +10,7 @@ Buat perjalanan → isi biaya → unggah kwitansi → unduh PDF. Status Draft, D
 
 ## Keputusan
 - Tanpa role, approval, antrean manager, dan audit log.
-- Login tetap ada, karena aplikasi dapat diakses dari internet. Tidak ada pendaftaran; akun dibuat dari server.
+- Login tetap ada, karena aplikasi dapat diakses dari internet. Tidak ada pendaftaran; akun dibuat dari server. Sesi disimpan dalam cookie HttpOnly dan SameSite=Strict selama 30 hari.
 - Server: OCI Always Free, Ubuntu 24.04 ARM64. Tanpa Docker.
 - Stack tetap: Next.js, NestJS, PostgreSQL, Prisma, PDFKit, Nginx, systemd. Menulis ulang menjadi satu aplikasi Next.js dengan SQLite akan lebih ringan, tetapi API ini sudah berfungsi dan teruji.
 - Di luar cakupan: OCR, multi-user, integrasi ERP, bukti berformat PDF.
@@ -18,5 +18,5 @@ Buat perjalanan → isi biaya → unggah kwitansi → unduh PDF. Status Draft, D
 ## Tahap
 1. **Fondasi (selesai).** Build, migrasi, PDF, tes otomatis di x64 dan ARM64.
 2. **API pribadi (selesai).** Approval dibuang; edit, hapus, dan lihat kwitansi ditambah; login dibatasi; dependency diperbarui.
-3. **Web.** Login, daftar perjalanan, biaya, kamera/unggah kwitansi, status, dan PDF. Mengutamakan ponsel.
+3. **Web (selesai).** Login, daftar perjalanan, biaya, kamera/unggah kwitansi, status, dan PDF. Mengutamakan ponsel.
 4. **Server.** Pemasangan di OCI, HTTPS lewat Cloudflare Tunnel, akun database migrasi dan aplikasi terpisah, backup harian ke luar server beserta uji restore.

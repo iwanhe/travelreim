@@ -36,7 +36,7 @@ read -rs PASSWORD && printf %s "$PASSWORD" | npm run user:set --workspace=travel
 `DATABASE_URL` must be set in that shell. The password needs at least 12 characters.
 
 ## Tests
-The API tests need a PostgreSQL database whose name ends in `_test`; **all its rows are deleted**.
+The tests need a PostgreSQL database whose name ends in `_test`; **all its rows are deleted**.
 
 ```bash
 npm ci
@@ -44,6 +44,12 @@ export DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/travelreim_test?sc
 npm run prisma:generate --workspace=travelreim-api
 npm run prisma:migrate:deploy --workspace=travelreim-api
 npm test --workspace=travelreim-api
+
+# Browser tests, phone and desktop size
+npm run build --workspace=travelreim-api
+npm run build --workspace=travelreim-web
+npx playwright install --with-deps chromium
+npm test --workspace=travelreim-web
 ```
 
 Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-design.md`](docs/superpowers/specs/2026-12-27-travelreim-uat-design.md).
