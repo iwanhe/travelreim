@@ -15,13 +15,26 @@ Use VS Code Remote-SSH and edit the checkout on OCI. Do not install Docker Deskt
 1. Provision/verify OCI Ubuntu VM disk, memory, network and backups.
 2. Install Node.js 22 LTS, PostgreSQL, Nginx and Git natively.
 3. Create PostgreSQL DB/user and `/etc/travelreim/{api,web}.env` from `.env.example`; set strong secrets and real domains.
-4. Clone this repository to `/opt/travelreim`; install dependencies and generate/commit `package-lock.json`.
-5. Create Prisma migration history and run `prisma migrate deploy` (never `db push` in production).
+4. Clone this repository to `/opt/travelreim`; install dependencies with `npm ci`.
+5. Run `prisma migrate deploy` (never `db push` in production).
 6. Install systemd units and Nginx config from `deploy/`; enable services.
 7. Configure TLS/Cloudflare Tunnel, private SSH, firewall, backups and monitoring.
-8. Configure GitHub secrets `OCI_HOST`, `OCI_USER`, `OCI_SSH_PRIVATE_KEY` for production deployment workflow.
+8. Deploy by running `scripts/deploy-oci.sh` on the server. GitHub Actions only builds and tests; it has no access to the server.
 
 Detailed runbook: [`docs/IMPLEMENTATION_BLUEPRINT.md`](docs/IMPLEMENTATION_BLUEPRINT.md).
+
+## Tests
+The API tests need a PostgreSQL database whose name ends in `_test`; **all its rows are deleted**.
+
+```bash
+npm ci
+export DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/travelreim_test?schema=public
+npm run prisma:generate --workspace=travelreim-api
+npm run prisma:migrate:deploy --workspace=travelreim-api
+npm test --workspace=travelreim-api
+```
+
+Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-uat-design.md`](docs/superpowers/specs/2026-12-27-travelreim-uat-design.md).
 
 ## Important
 This is still an MVP starter, not a certified production system. Complete the production readiness gates in the blueprint before storing real financial/employee data. Review all authorization and workflow code; do not use demo credentials in production.

@@ -7,7 +7,7 @@ import { mkdirSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
 import { promisify } from 'util';
 import { pipeline } from 'stream';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 
 const pipe = promisify(pipeline);
 const allowed = new Set(['image/jpeg','image/png','image/webp']);
@@ -26,7 +26,7 @@ export class ReceiptsController {
       filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${extname(file.originalname).toLowerCase()}`),
     }),
     limits: { fileSize: 8 * 1024 * 1024 },
-    fileFilter: (_req, file, cb) => allowed.has(file.mimetype) ? cb(null, true) : cb(new Error('Only JPEG, PNG, WebP images are accepted')),
+    fileFilter: (_req, file, cb) => allowed.has(file.mimetype) ? cb(null, true) : cb(new BadRequestException('Only JPEG, PNG, WebP images are accepted'), false),
   }))
   async upload(@Req() req: any, @Param('id') expenseId: string, @UploadedFiles() files: Express.Multer.File[]) {
     if (!req.user?.sub) throw new ForbiddenException('Authentication required');
@@ -38,7 +38,7 @@ export class ReceiptsController {
     const result = [];
     for (const file of files) {
       // Re-encode to strip metadata and normalize image; original upload is replaced.
-      const normalized = await sharp.default(file.path).rotate().jpeg({ quality: 88 }).toBuffer();
+      const normalized = await sharp(file.path).rotate().jpeg({ quality: 88 }).toBuffer();
       const normalizedPath = file.path.replace(/\.[^.]+$/, '.jpg');
       require('fs').writeFileSync(normalizedPath, normalized);
       if (normalizedPath !== file.path) require('fs').unlinkSync(file.path);

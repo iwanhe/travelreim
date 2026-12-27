@@ -8,3 +8,5 @@ coverage
 *.log
 .DS_Store
 apps/api/data/
+*.tsbuildinfo
+next-env.d.ts

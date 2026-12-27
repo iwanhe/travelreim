@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Query, Req, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { IsDateString, IsIn, IsString, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 import { PrismaService } from './prisma.service';
 import { PdfService } from './pdf.service';
 import { Response } from 'express';
@@ -17,7 +17,7 @@ class CreateExpenseDto {
   @IsDateString() expenseDate!: string;
   @IsString() description!: string;
   @IsString() amount!: string;
-  merchant?: string;
+  @IsOptional() @IsString() merchant?: string;
 }
 
 @Controller('travels')

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { createReadStream } from 'fs';
 import { join } from 'path';
 
 @Injectable()
@@ -33,7 +32,9 @@ export class PdfService {
     const receipts = expenses.flatMap((expense: any) => (expense.receipts ?? []).map((receipt: any) => ({ ...receipt, expense })));
     const columns = perPage === 2 ? 1 : 2;
     const rows = perPage / columns;
-    const pageWidth = 523, pageHeight = 770, gap = 12;
+    // The grid must end above the bottom margin: PDFKit adds a page for any text placed below it.
+    const gridTop = 68, pageWidth = 511, gap = 12;
+    const pageHeight = doc.page.height - doc.page.margins.bottom - gridTop;
     const cellW = (pageWidth - gap * (columns - 1)) / columns;
     const cellH = (pageHeight - gap * (rows - 1)) / rows;
     const storage = process.env.STORAGE_ROOT ?? '/var/lib/travelreim';
@@ -44,7 +45,7 @@ export class PdfService {
       const batch = receipts.slice(offset, offset + perPage);
       for (let i = 0; i < batch.length; i++) {
         const item = batch[i]; const col = i % columns; const row = Math.floor(i / columns);
-        const x = 42 + col * (cellW + gap); const top = 68 + row * (cellH + gap);
+        const x = 42 + col * (cellW + gap); const top = gridTop + row * (cellH + gap);
         doc.roundedRect(x, top, cellW, cellH, 5).lineWidth(0.7).strokeColor('#cbd5e1').stroke();
         const filePath = join(storage, 'receipts', item.storageName);
         try { doc.image(filePath, x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' }); }

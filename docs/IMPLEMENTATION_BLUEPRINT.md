@@ -15,8 +15,8 @@ Windows 11 laptop (2 GB free)
   optional VS Code Remote-SSH (recommended)
           | SSH / Git push
           v
-GitHub main + Actions CI/CD
-          | SSH deploy trigger
+GitHub main + Actions CI
+          | git pull, started on the server
           v
 OCI Ubuntu ARM64 VM (existing OCI environment)
   Nginx :80/:443 or Cloudflare Tunnel
@@ -57,8 +57,8 @@ sudo chmod 600 /etc/travelreim/*.env
 
 ## 5. Deployment
 1. Push source to GitHub `main`; Actions runs CI.
-2. Provision SSH deploy key for GitHub Actions as repository secrets: `OCI_HOST`, `OCI_USER`, `OCI_SSH_PRIVATE_KEY`. Restrict that account/key to the deployment host and protect `main` with required CI review.
-3. Clone repository to `/opt/travelreim`; install workspace dependencies on OCI (`npm ci` after generating and committing the root lockfile, or `npm install` for initial bootstrap).
+2. Protect `main` with required CI. GitHub has no SSH access to the server; deployment is started on the server itself.
+3. Clone repository to `/opt/travelreim`; install workspace dependencies on OCI (`npm ci`).
 4. Copy service files from `deploy/` into `/etc/systemd/system/`; configure Nginx with the real hostname; enable services.
 5. Run Prisma migrations with `prisma migrate deploy`; do not use `prisma db push` in production. Ensure migration history exists and is committed.
 6. Deploy via `scripts/deploy-oci.sh`; validate API health and web response.

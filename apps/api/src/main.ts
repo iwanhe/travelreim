@@ -1,14 +1,10 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { configureApp } from './configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
-  app.use(helmet());
-  app.enableCors({ origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'], credentials: true });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
-  await app.listen(process.env.PORT ?? 4000, '0.0.0.0');
+  const app = configureApp(await NestFactory.create(AppModule));
+  // Only Nginx on the same host may reach the API directly.
+  await app.listen(process.env.PORT ?? 4000, '127.0.0.1');
 }
 bootstrap();
