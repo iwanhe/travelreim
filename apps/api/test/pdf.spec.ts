@@ -21,7 +21,7 @@ describe('PdfService', () => {
 
   const travel = (receipts: number, storageName?: string) => ({
     travelNo: 'TR-TEST',
-    employee: { name: 'Tester' },
+    owner: { name: 'Tester' },
     destination: 'Semarang',
     expenses: Array.from({ length: receipts }, (_, i) => ({
       category: 'MEAL', amount: '125000', expenseDate: new Date('2026-12-27'),

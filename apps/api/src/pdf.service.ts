@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { join } from 'path';
+import { receiptPath } from './storage.service';
 
 @Injectable()
 export class PdfService {
@@ -14,7 +14,7 @@ export class PdfService {
     const total = expenses.reduce((sum: number, e: any) => sum + Number(e.amount), 0);
     doc.fontSize(22).fillColor('#172033').text('TRAVEL REIMBURSEMENT', { align: 'left' });
     doc.moveDown(0.5).fontSize(12).text(`No: ${travel.travelNo}`);
-    doc.text(`Employee: ${travel.employee?.name ?? '-'}`);
+    doc.text(`Name: ${travel.owner?.name ?? '-'}`);
     doc.text(`Destination: ${travel.destination ?? '-'}`);
     doc.moveDown(1.5).fontSize(14).text('Ringkasan Pengeluaran');
     const categories = ['MEAL', 'TRANSPORT', 'LAUNDRY'];
@@ -37,7 +37,6 @@ export class PdfService {
     const pageHeight = doc.page.height - doc.page.margins.bottom - gridTop;
     const cellW = (pageWidth - gap * (columns - 1)) / columns;
     const cellH = (pageHeight - gap * (rows - 1)) / rows;
-    const storage = process.env.STORAGE_ROOT ?? '/var/lib/travelreim';
     for (let offset = 0; offset < receipts.length; offset += perPage) {
       doc.addPage();
       doc.fontSize(12).fillColor('#172033').text(`${travel.travelNo} — Bukti Pengeluaran`, 42, 30);
@@ -47,7 +46,7 @@ export class PdfService {
         const item = batch[i]; const col = i % columns; const row = Math.floor(i / columns);
         const x = 42 + col * (cellW + gap); const top = gridTop + row * (cellH + gap);
         doc.roundedRect(x, top, cellW, cellH, 5).lineWidth(0.7).strokeColor('#cbd5e1').stroke();
-        const filePath = join(storage, 'receipts', item.storageName);
+        const filePath = receiptPath(item.storageName);
         try { doc.image(filePath, x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' }); }
         catch { doc.fontSize(9).fillColor('#b91c1c').text('Gambar bukti tidak dapat dibaca', x + 10, top + 20, { width: cellW - 20 }); }
         const metaY = top + cellH - 48;

@@ -1,52 +1,71 @@
-import { BadRequestException, Controller, ForbiddenException, Param, Post, Req, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { PrismaService } from './prisma.service';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { mkdirSync, createReadStream } from 'fs';
 import { createHash } from 'crypto';
-import { promisify } from 'util';
-import { pipeline } from 'stream';
+import { readFile } from 'fs/promises';
+import { memoryStorage } from 'multer';
 import sharp from 'sharp';
+import { PrismaService } from './prisma.service';
+import { receiptPath, StorageService } from './storage.service';
+import { UserId } from './user-id.decorator';
 
-const pipe = promisify(pipeline);
-const allowed = new Set(['image/jpeg','image/png','image/webp']);
+const allowed = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 @Controller()
 export class ReceiptsController {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private storage: StorageService) {}
 
   @Post('expenses/:id/receipts')
   @UseInterceptors(FilesInterceptor('files', 10, {
-    storage: diskStorage({
-      destination: (_req, _file, cb) => {
-        const dir = join(process.env.STORAGE_ROOT ?? '/var/lib/travelreim', 'receipts');
-        mkdirSync(dir, { recursive: true }); cb(null, dir);
-      },
-      filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${extname(file.originalname).toLowerCase()}`),
-    }),
+    // Held in memory, so a rejected upload never reaches the disk.
+    storage: memoryStorage(),
     limits: { fileSize: 8 * 1024 * 1024 },
     fileFilter: (_req, file, cb) => allowed.has(file.mimetype) ? cb(null, true) : cb(new BadRequestException('Only JPEG, PNG, WebP images are accepted'), false),
   }))
-  async upload(@Req() req: any, @Param('id') expenseId: string, @UploadedFiles() files: Express.Multer.File[]) {
-    if (!req.user?.sub) throw new ForbiddenException('Authentication required');
+  async upload(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) expenseId: string, @UploadedFiles() files: Express.Multer.File[]) {
     if (!files?.length) throw new BadRequestException('No files uploaded');
-    const expense = await this.prisma.expenseItem.findUnique({ where: { id: expenseId }, include: { travel: true } });
-    if (!expense || expense.travel.employeeId !== req.user.sub || !['DRAFT','REVISION_REQUIRED'].includes(expense.travel.status)) {
-      throw new ForbiddenException();
-    }
-    const result = [];
+    if (!(await this.prisma.expenseItem.count({ where: { id: expenseId, travel: { ownerId } } }))) throw new NotFoundException();
+
+    // Decode everything before saving anything. Re-encoding also strips metadata such as GPS.
+    const images: { originalName: string; data: Buffer }[] = [];
     for (const file of files) {
-      // Re-encode to strip metadata and normalize image; original upload is replaced.
-      const normalized = await sharp(file.path).rotate().jpeg({ quality: 88 }).toBuffer();
-      const normalizedPath = file.path.replace(/\.[^.]+$/, '.jpg');
-      require('fs').writeFileSync(normalizedPath, normalized);
-      if (normalizedPath !== file.path) require('fs').unlinkSync(file.path);
-      const hash = createHash('sha256').update(normalized).digest('hex');
-      result.push(await this.prisma.receipt.create({
-        data: { expenseId, originalName: file.originalname, storageName: normalizedPath.split('/').pop()!, mimeType: 'image/jpeg', sizeBytes: normalized.length, sha256: hash },
-      }));
+      const data = await sharp(file.buffer).rotate().flatten({ background: '#ffffff' }).jpeg({ quality: 88 }).toBuffer()
+        .catch(() => { throw new BadRequestException(`Not a readable image: ${file.originalname}`); });
+      images.push({ originalName: file.originalname, data });
     }
-    return result;
+
+    const stored: string[] = [];
+    try {
+      const rows = [];
+      for (const { originalName, data } of images) {
+        const storageName = await this.storage.save(data);
+        stored.push(storageName);
+        rows.push({ expenseId, originalName, storageName, mimeType: 'image/jpeg', sizeBytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
+      }
+      return await this.prisma.receipt.createManyAndReturn({ data: rows });
+    } catch (error) {
+      await this.storage.remove(stored);
+      throw error;
+    }
+  }
+
+  @Get('receipts/:id/file')
+  async file(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
+    const receipt = await this.find(ownerId, id);
+    const data = await readFile(receiptPath(receipt.storageName)).catch(() => { throw new NotFoundException('Receipt file is missing'); });
+    return new StreamableFile(data, { type: receipt.mimeType, disposition: 'inline' });
+  }
+
+  @Delete('receipts/:id')
+  @HttpCode(204)
+  async remove(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
+    const receipt = await this.find(ownerId, id);
+    await this.prisma.receipt.delete({ where: { id } });
+    await this.storage.remove([receipt.storageName]);
+  }
+
+  private async find(ownerId: string, id: string) {
+    const receipt = await this.prisma.receipt.findFirst({ where: { id, expense: { travel: { ownerId } } } });
+    if (!receipt) throw new NotFoundException();
+    return receipt;
   }
 }

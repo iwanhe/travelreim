@@ -78,7 +78,7 @@ sudo systemctl enable --now travelreim-api travelreim-web
 - Persistent root: `/var/lib/travelreim`; receipts are not in the repository, web root, or laptop.
 - Database stores receipt metadata only: generated storage name, original display name, MIME, byte size, SHA-256 and expense relation.
 - Validate file signature and decode/re-encode images server-side; strip EXIF; generate random names; limit count and size; clean temporary files if database writes fail.
-- Implement authenticated receipt download endpoint with ownership/role checks; never map the receipt directory as static public content.
+- Implement authenticated receipt download endpoint with ownership checks; never map the receipt directory as static public content.
 - Encrypt backups; test restore; consider malware scanning and immutable audit events before broader production use.
 
 ## 7. A4 PDF
@@ -96,5 +96,5 @@ PDFKit generates A4 directly in Node.js; no headless browser is required. Summar
 - Avoid downloading receipt archives or generated PDFs in bulk; view/print them through the app.
 - Keep only one working copy and prune obsolete downloads. Ensure Windows has adequate free space for updates; 2 GB is critically low, so free additional space before major Windows updates.
 
-## 10. Production readiness gates
-Before real employee/finance data: complete role/ownership authorization tests, secure receipt download, login/upload rate limits, password reset and session lifecycle, approval state machine + audit trail, CSRF strategy if cookie auth, HTTPS, secret rotation, DB migrations, encrypted offsite backups and restore test, monitoring/alerting, dependency/security scans, and user acceptance testing. Demo credentials must never be used in production.
+## 10. Before storing real receipts
+HTTPS, database migrations applied, encrypted offsite backups with a tested restore, and disk monitoring. See the design document for the remaining stages.

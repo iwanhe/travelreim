@@ -8,7 +8,7 @@
 
 **Tech Stack:** NestJS 10, Prisma 6, PostgreSQL 16, PDFKit, Jest, Supertest.
 
-**Spec:** `docs/superpowers/specs/2026-12-27-travelreim-uat-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-27-travelreim-design.md`
 
 ## Global Constraints
 - Tanpa Docker. Node.js 22. Harus jalan di Linux ARM64 dan x64.
@@ -38,7 +38,7 @@
 **Files:** `apps/api/src/travels.controller.ts`, `apps/api/test/flow.e2e-spec.ts`
 - [x] Tes menyimpan biaya dengan dan tanpa `merchant` gagal dengan 400
 - [x] Beri validator `@IsOptional() @IsString()` pada `merchant`
-- [x] Tes alur manager lalu finance sampai PAID lulus
+- [x] Tes alur utama lulus (alur approval kemudian dihapus di tahap 2)
 
 ### Task 4: PDF
 **Files:** `apps/api/src/pdf.service.ts`, `apps/api/test/pdf.spec.ts`

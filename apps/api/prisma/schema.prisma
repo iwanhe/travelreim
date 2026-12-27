@@ -7,13 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  EMPLOYEE
-  MANAGER
-  FINANCE
-  ADMIN
-}
-
 enum ExpenseCategory {
   MEAL
   TRANSPORT
@@ -23,56 +16,33 @@ enum ExpenseCategory {
 enum TravelStatus {
   DRAFT
   SUBMITTED
-  MANAGER_APPROVED
-  FINANCE_REVIEW
-  REVISION_REQUIRED
-  APPROVED
   PAID
-  CLOSED
-  REJECTED
-}
-
-enum ApprovalStage {
-  MANAGER
-  FINANCE
-}
-
-enum ApprovalDecision {
-  APPROVED
-  REVISION_REQUIRED
-  REJECTED
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String          @id @default(uuid()) @db.Uuid
   name         String
-  email        String   @unique
+  email        String          @unique
   passwordHash String
-  role         Role     @default(EMPLOYEE)
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  travels      TravelRequest[] @relation("Traveler")
-  approvals    Approval[]
+  createdAt    DateTime        @default(now())
+  travels      TravelRequest[]
 }
 
 model TravelRequest {
-  id             String       @id @default(uuid()) @db.Uuid
-  travelNo       String       @unique
-  employeeId     String       @db.Uuid
-  employee       User         @relation("Traveler", fields: [employeeId], references: [id])
-  destination    String
-  purpose        String
-  startDate      DateTime
-  endDate        DateTime
-  approvalMode   String       @default("MANAGER_FINANCE")
-  status         TravelStatus @default(DRAFT)
-  submittedAt    DateTime?
-  paidAt         DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  expenses       ExpenseItem[]
-  approvals      Approval[]
-  auditLogs      AuditLog[]
+  id          String        @id @default(uuid()) @db.Uuid
+  travelNo    String        @unique
+  ownerId     String        @db.Uuid
+  owner       User          @relation(fields: [ownerId], references: [id])
+  destination String
+  purpose     String
+  startDate   DateTime
+  endDate     DateTime
+  status      TravelStatus  @default(DRAFT)
+  submittedAt DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  expenses    ExpenseItem[]
 }
 
 model ExpenseItem {
@@ -99,27 +69,4 @@ model Receipt {
   sha256       String
   sortOrder    Int         @default(0)
   createdAt    DateTime    @default(now())
-}
-
-model Approval {
-  id          String           @id @default(uuid()) @db.Uuid
-  travelId    String           @db.Uuid
-  travel      TravelRequest    @relation(fields: [travelId], references: [id], onDelete: Cascade)
-  approverId  String           @db.Uuid
-  approver    User             @relation(fields: [approverId], references: [id])
-  stage       ApprovalStage
-  decision    ApprovalDecision
-  comments    String?
-  decidedAt   DateTime         @default(now())
-}
-
-model AuditLog {
-  id         String        @id @default(uuid()) @db.Uuid
-  travelId   String        @db.Uuid
-  travel     TravelRequest @relation(fields: [travelId], references: [id], onDelete: Cascade)
-  actorId    String        @db.Uuid
-  action     String
-  detail     Json?
-  createdAt  DateTime      @default(now())
-  @@index([travelId, createdAt])
 }

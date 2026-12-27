@@ -1,4 +1,6 @@
-# TRAVELREIM — Travel Reimbursement Management System
+# TRAVELREIM — Personal Travel Reimbursement
+
+Record business trip expenses and receipt photos, then print them as one A4 PDF. Single user, no approval workflow.
 
 Production-oriented starter for **Next.js + NestJS + PostgreSQL + Prisma**, deployed natively on OCI Ubuntu **without Docker**.
 
@@ -23,6 +25,16 @@ Use VS Code Remote-SSH and edit the checkout on OCI. Do not install Docker Deskt
 
 Detailed runbook: [`docs/IMPLEMENTATION_BLUEPRINT.md`](docs/IMPLEMENTATION_BLUEPRINT.md).
 
+## Account
+There is no sign-up and no default account. Create the account, or reset its password, on the server:
+
+```bash
+cd /opt/travelreim
+read -rs PASSWORD && printf %s "$PASSWORD" | npm run user:set --workspace=travelreim-api -- you@example.com "Your Name"; unset PASSWORD
+```
+
+`DATABASE_URL` must be set in that shell. The password needs at least 12 characters.
+
 ## Tests
 The API tests need a PostgreSQL database whose name ends in `_test`; **all its rows are deleted**.
 
@@ -34,7 +46,7 @@ npm run prisma:migrate:deploy --workspace=travelreim-api
 npm test --workspace=travelreim-api
 ```
 
-Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-uat-design.md`](docs/superpowers/specs/2026-12-27-travelreim-uat-design.md).
+Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-design.md`](docs/superpowers/specs/2026-12-27-travelreim-uat-design.md).
 
 ## Important
-This is still an MVP starter, not a certified production system. Complete the production readiness gates in the blueprint before storing real financial/employee data. Review all authorization and workflow code; do not use demo credentials in production.
+This is still an MVP starter, not a certified production system. Complete the production readiness gates in the blueprint before storing real financial/employee data.
