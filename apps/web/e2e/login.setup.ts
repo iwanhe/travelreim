@@ -14,5 +14,7 @@ test('logs in', async ({ page }) => {
   await page.getByLabel('Password').fill('password-for-tests');
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByRole('heading', { name: 'Perjalanan' })).toBeVisible();
+  // Start empty, so that the tests can run again on the same database.
+  for (const trip of await (await page.request.get('/api/travels')).json()) await page.request.delete(`/api/travels/${trip.id}`);
   await page.context().storageState({ path: 'test-results/session.json' });
 });
