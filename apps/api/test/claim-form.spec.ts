@@ -25,10 +25,10 @@ describe('claimForm', () => {
     expect(result.total).toBe(300000.3);
   });
 
-  it('counts meal days, unless the number of days was entered', () => {
-    const meals = [expense('MEAL', '1'), expense('MEAL', '1'), expense('MEAL', '1', null, '2026-12-28')];
-    expect(row(meals, 'Makan')).toMatchObject({ qty: 2, unit: 'Hari' });
-    expect(row([expense('MEAL', '450000', '3')], 'Makan')).toMatchObject({ qty: 3, unit: 'Hari' });
+  it('counts the days of the trip for meals, unless the number of days was entered', () => {
+    expect(row([expense('MEAL', '1')], 'Makan')).toMatchObject({ qty: 3, unit: 'Hari' });
+    expect(row([expense('MEAL', '450000', '2')], 'Makan')).toMatchObject({ qty: 2, unit: 'Hari' });
+    expect(row([], 'Makan')).toMatchObject({ qty: null, unit: 'Hari' });
   });
 
   it('adds up hotel nights', () => {
@@ -46,21 +46,20 @@ describe('claimForm', () => {
     expect(form([], { submittedAt: new Date('2026-12-29T18:00:00Z') }).signedAt).toBe('Jakarta, 30 Desember 2026');
   });
 
-  it('caps meals per date, and explains the difference with the receipts', () => {
+  it('treats the daily cap as a budget for the whole trip', () => {
+    // Three days at 150.000; the first day alone is over 150.000.
     const cap = { mealCap: new Prisma.Decimal(150000) };
-    const meals = [expense('MEAL', '286000'), expense('MEAL', '44000'), expense('MEAL', '90000', null, '2026-12-28')];
-    const result = form([...meals, expense('LOCAL_TRANSPORT', '80725')], cap);
-    // The unused 60.000 of the second day does not make up for the first.
-    expect(result.rows[3]).toMatchObject({ qty: 2, amount: 240000 });
-    expect(result.total).toBe(320725);
-    expect(result.notes).toBe('Bukti struk/e-receipt terlampir.\nUang makan diajukan sesuai plafon Rp 150.000 per hari. Total struk Rp 420.000.');
-    expect(form([expense('MEAL', '150000')], cap).notes).toBe('Bukti struk/e-receipt terlampir.');
+    const within = form([expense('MEAL', '330000'), expense('MEAL', '120000', null, '2026-12-28'), expense('LOCAL_TRANSPORT', '80725')], cap);
+    expect(within.total).toBe(530725);
+    expect(within.notes).toBe('Bukti struk/e-receipt terlampir.\nPlafon uang makan: 3 hari x Rp 150.000 = Rp 450.000.');
+    const over = form([expense('MEAL', '330000'), expense('MEAL', '120001', null, '2026-12-28')], cap);
+    expect(over.total).toBe(450000);
+    expect(over.notes).toMatch(/Total struk Rp 450\.001, diajukan sebesar plafon\.$/);
   });
 
-  it('raises the cap for a bill that covers several days', () => {
-    const cap = { laundryCap: new Prisma.Decimal(50000) };
-    expect(form([expense('LAUNDRY', '120000')], cap).rows[4].amount).toBe(50000);
-    expect(form([expense('LAUNDRY', '120000', '3')], cap).rows[4].amount).toBe(120000);
-    expect(form([expense('LAUNDRY', '180000', '3')], cap).rows[4].amount).toBe(150000);
+  it('caps laundry separately from meals', () => {
+    const cap = { mealCap: new Prisma.Decimal(150000), laundryCap: new Prisma.Decimal(50000) };
+    const result = form([expense('LAUNDRY', '180000'), expense('MEAL', '100000')], cap);
+    expect([result.rows[3].amount, result.rows[4].amount]).toEqual([100000, 150000]);
   });
 });

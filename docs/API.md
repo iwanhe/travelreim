@@ -24,6 +24,6 @@ Expense: `{"category":"MEAL","expenseDate":"2026-12-27","merchant":"Restaurant",
 
 Optional trip fields for the claim form: `origin`, `startTime` and `endTime` (`HH:mm`), `travelType` (`WITHOUT_BREAKFAST` or `WITH_BREAKFAST`), `requestNo`, `notice`, `notes`, and the daily caps `mealCap` and `laundryCap`.
 
-Trips include `claim`: the amounts after the caps. A cap applies per date; an expense whose `quantity` covers several days raises that date's cap.
+Trips include `claim`: the amounts after the caps. A daily cap times the days of the trip is one budget for the whole trip.
 
 Status is a personal note, not an approval: `PATCH /travels/:id` with `{"status":"DRAFT|SUBMITTED|PAID"}`, in any direction.

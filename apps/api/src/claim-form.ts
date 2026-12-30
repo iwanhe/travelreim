@@ -1,5 +1,5 @@
 import { ExpenseCategory, Prisma } from '@prisma/client';
-import { claim } from './claim';
+import { claim, tripDays } from './claim';
 
 export type ClaimTravel = Prisma.TravelRequestGetPayload<{ include: { owner: true; expenses: { include: { receipts: true } } } }>;
 type Expense = ClaimTravel['expenses'][number];
@@ -29,7 +29,8 @@ function quantity(category: ExpenseCategory, expenses: Expense[], days: number):
     case 'HOTEL':
       return { qty: entered.length ? sum(entered) : null, unit: 'Malam' };
     case 'MEAL':
-      return { qty: days || null, unit: 'Hari' };
+      if (!expenses.length) return { qty: null, unit: 'Hari' };
+      return { qty: entered.length ? sum(entered) : days, unit: 'Hari' };
     case 'FUEL': // Litres only add up when every receipt has them; otherwise count the receipts.
       if (!expenses.length) return { qty: null, unit: 'Liter / Struk' };
       return entered.length === expenses.length ? { qty: sum(entered), unit: 'Liter' } : { qty: expenses.length, unit: 'Struk' };
@@ -45,13 +46,16 @@ export function claimForm(travel: ClaimTravel) {
   const { owner } = travel;
   const claimed = claim(travel);
   const result = (category: ExpenseCategory) => claimed.categories.find(c => c.category === category)!;
-  // Receipts add up to more than the claim when a cap applies, so the form says why.
-  const capNotes = ([['Uang makan', 'MEAL', travel.mealCap], ['Laundry', 'LAUNDRY', travel.laundryCap]] as const)
-    .filter(([, category]) => result(category).over.length)
-    .map(([label, category, cap]) => `${label} diajukan sesuai plafon ${rupiah(cap!.toNumber())} per hari. Total struk ${rupiah(result(category).spent)}.`);
+  const days = tripDays(travel);
+  // Says how each budget was reached, and why the receipts may add up to more than the claim.
+  const capNotes = ([['uang makan', 'MEAL', travel.mealCap], ['laundry', 'LAUNDRY', travel.laundryCap]] as const).flatMap(([label, category, cap]) => {
+    const { spent, limit } = result(category);
+    if (!cap || !limit || !spent) return [];
+    return `Plafon ${label}: ${days} hari x ${rupiah(cap.toNumber())} = ${rupiah(limit)}.${spent > limit ? ` Total struk ${rupiah(spent)}, diajukan sebesar plafon.` : ''}`;
+  });
   const rows = components.map(({ category, label }, index) => {
     const expenses = travel.expenses.filter(e => e.category === category);
-    return { no: `${'abcdef'[index]}.`, label, ...quantity(category, expenses, result(category).days), amount: result(category).amount };
+    return { no: `${'abcdef'[index]}.`, label, ...quantity(category, expenses, days), amount: result(category).amount };
   });
   const year = travel.endDate.getUTCFullYear();
   return {
