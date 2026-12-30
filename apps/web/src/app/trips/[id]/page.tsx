@@ -6,7 +6,7 @@ import { ExpenseForm } from '@/components/ExpenseForm';
 import { Share } from '@/components/Share';
 import { TripForm } from '@/components/TripForm';
 import { api, ApiError, categories, errorText, Expense, receiptUrl, Status, statuses, Trip } from '@/lib/api';
-import { dateOnly, dateRange, longDate, rupiah, total } from '@/lib/format';
+import { dateOnly, dateRange, longDate, rupiah } from '@/lib/format';
 
 export default function TripPage() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +36,7 @@ export default function TripPage() {
   const receipts = expenses.reduce((n, e) => n + e.receipts.length, 0);
   const missing = expenses.filter(e => !e.receipts.length).length;
   const days = [...new Set(expenses.map(e => dateOnly(e.expenseDate)))];
+  const over = trip?.claim.categories.flatMap(c => c.over.map(o => ({ ...o, category: c.category }))) ?? [];
   const pages = 1 + Math.ceil(receipts / perPage);
 
   return (
@@ -47,8 +48,9 @@ export default function TripPage() {
         <section className="summary">
           <h1>{trip.destination}</h1>
           <p className="muted">{trip.purpose}, {dateRange(trip.startDate, trip.endDate)}</p>
-          <p className="total figure" data-testid="total">{rupiah(total(expenses))}</p>
-          <Share expenses={expenses} />
+          <p className="total figure" data-testid="total">{rupiah(trip.claim.total)}</p>
+          {trip.claim.spent > trip.claim.total && <p className="over">Pengeluaran {rupiah(trip.claim.spent)}, di atas plafon {rupiah(over.reduce((n, o) => n + o.amount, 0))}</p>}
+          <Share claim={trip.claim} />
           <fieldset className="segments">
             <legend>Status</legend>
             {(Object.keys(statuses) as Status[]).map(s => <label key={s}><input type="radio" name="status" checked={trip.status === s} onChange={() => setStatus(s)} />{statuses[s]}</label>)}
@@ -67,6 +69,7 @@ export default function TripPage() {
                 <span className="figure">{rupiah(Number(e.amount))}</span>
               </button></li>))}
             </ul>
+            {over.filter(o => o.date === day).map(o => <p key={o.category} className="over">{categories[o.category]} melebihi plafon {rupiah(o.amount)}</p>)}
           </section>)}
 
           {expenses.length > 0 && <section className="print">

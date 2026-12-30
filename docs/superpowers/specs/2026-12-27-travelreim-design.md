@@ -19,6 +19,7 @@ Buat perjalanan → isi biaya → unggah kwitansi → unduh PDF. Status Draft, D
 - Halaman pertama PDF mengikuti formulir klaim (LPJ); versi Excel memakai sel yang sama dengan formulir asli.
 - Enam komponen biaya: transportasi, hotel, transport bandara/stasiun, makan, laundry, BBM.
 - Qty: hotel = jumlah malam; makan = jumlah hari yang diisi, atau jumlah tanggal yang memiliki biaya makan; BBM = liter jika semua struk mencantumkannya, selain itu jumlah struk.
+- Plafon makan dan laundry berlaku per tanggal dan disimpan per perjalanan. Sisa plafon satu hari tidak menutup kelebihan hari lain. Struk untuk beberapa hari menaikkan plafon sesuai jumlah harinya. Selisih dengan total struk dijelaskan di keterangan formulir.
 - Tanggal tanda tangan kosong selama Draft, dan memakai tanggal pengajuan setelah status Diajukan.
 
 ## Tahap

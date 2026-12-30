@@ -1,15 +1,18 @@
 'use client';
 import { FormEvent, useState } from 'react';
 import { api, errorText, TravelType, Trip } from '@/lib/api';
-import { dateOnly, today } from '@/lib/format';
+import { dateOnly, formatAmount, parseAmount, toAmountInput, today } from '@/lib/format';
 import { Sheet } from './Sheet';
 
-export function TripForm({ trip, lastOrigin, onClose, onSaved }: { trip?: Trip; lastOrigin?: string | null; onClose: () => void; onSaved: (trip: Trip) => void }) {
+export function TripForm({ trip, last, onClose, onSaved }: { trip?: Trip; last?: Trip; onClose: () => void; onSaved: (trip: Trip) => void }) {
   const [destination, setDestination] = useState(trip?.destination ?? '');
   const [purpose, setPurpose] = useState(trip?.purpose ?? '');
   const [startDate, setStartDate] = useState(trip ? dateOnly(trip.startDate) : today());
   const [endDate, setEndDate] = useState(trip ? dateOnly(trip.endDate) : today());
-  const [origin, setOrigin] = useState(trip ? trip.origin ?? '' : lastOrigin ?? '');
+  const [origin, setOrigin] = useState((trip ?? last)?.origin ?? '');
+  // A new trip starts with the caps of the previous one.
+  const [mealCap, setMealCap] = useState(toAmountInput((trip ?? last)?.mealCap ?? ''));
+  const [laundryCap, setLaundryCap] = useState(toAmountInput((trip ?? last)?.laundryCap ?? ''));
   const [startTime, setStartTime] = useState(trip?.startTime ?? '');
   const [endTime, setEndTime] = useState(trip?.endTime ?? '');
   const [travelType, setTravelType] = useState<TravelType | null>(trip?.travelType ?? null);
@@ -23,7 +26,7 @@ export function TripForm({ trip, lastOrigin, onClose, onSaved }: { trip?: Trip; 
     event.preventDefault();
     setBusy(true); setError('');
     try {
-      const body = { destination: destination.trim(), purpose: purpose.trim(), startDate, endDate, origin, startTime, endTime, travelType, requestNo, notice, notes };
+      const body = { destination: destination.trim(), purpose: purpose.trim(), startDate, endDate, origin, startTime, endTime, travelType, requestNo, notice, notes, mealCap: parseAmount(mealCap), laundryCap: parseAmount(laundryCap) };
       onSaved(await (trip ? api<Trip>('PATCH', `/travels/${trip.id}`, body) : api<Trip>('POST', '/travels', body)));
     } catch (e) { setError(errorText(e)); setBusy(false); }
   }
@@ -46,6 +49,10 @@ export function TripForm({ trip, lastOrigin, onClose, onSaved }: { trip?: Trip; 
             <label key={key}><input type="radio" name="travelType" checked={travelType === key} onChange={() => setTravelType(key)} />{text}</label>
           ))}
         </fieldset>
+        <div className="pair">
+          <label>Plafon makan per hari<input inputMode="numeric" value={mealCap} onChange={e => setMealCap(formatAmount(e.target.value))} placeholder="Tanpa batas" autoComplete="off" /></label>
+          <label>Plafon laundry per hari<input inputMode="numeric" value={laundryCap} onChange={e => setLaundryCap(formatAmount(e.target.value))} placeholder="Tanpa batas" autoComplete="off" /></label>
+        </div>
         <label>No. request ProInt (opsional)<input value={requestNo} onChange={e => setRequestNo(e.target.value)} maxLength={200} autoComplete="off" /></label>
         <label>Catatan di atas formulir (opsional)<textarea rows={2} value={notice} onChange={e => setNotice(e.target.value)} maxLength={300} /></label>
         <label>Keterangan lain-lain (opsional)<textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} placeholder="Bukti struk/e-receipt terlampir." /></label>

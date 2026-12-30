@@ -3,6 +3,7 @@ import { PartialType } from '@nestjs/mapped-types';
 import { TravelStatus, TravelType } from '@prisma/client';
 import { IsDateString, IsIn, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 import { Response } from 'express';
+import { claim } from './claim';
 import { ExcelService } from './excel.service';
 import { OptionalText } from './optional-text.decorator';
 import { PdfService } from './pdf.service';
@@ -11,6 +12,8 @@ import { StorageService } from './storage.service';
 import { UserId } from './user-id.decorator';
 
 const OptionalTime = () => applyDecorators(OptionalText(), Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'time must be HH:mm' }));
+
+const OptionalCap = () => applyDecorators(OptionalText(), Matches(/^(?=.*[1-9])\d{1,16}(\.\d{1,2})?$/, { message: 'cap must be a positive number with at most 2 decimals' }));
 
 class CreateTravelDto {
   @IsString() @MinLength(2) destination!: string;
@@ -22,6 +25,8 @@ class CreateTravelDto {
   @OptionalTime() endTime?: string | null;
   @IsOptional() @IsIn(Object.values(TravelType)) travelType?: TravelType | null;
   @OptionalText() requestNo?: string | null;
+  @OptionalCap() mealCap?: string | null;
+  @OptionalCap() laundryCap?: string | null;
   @OptionalText(300) notice?: string | null;
   @OptionalText(1000) notes?: string | null;
 }
@@ -36,26 +41,28 @@ const withExpenses = {
   },
 };
 
+const withClaim = <T extends Parameters<typeof claim>[0]>(travel: T) => ({ ...travel, claim: claim(travel) });
+
 @Controller('travels')
 export class TravelsController {
   constructor(private prisma: PrismaService, private pdf: PdfService, private excel: ExcelService, private storage: StorageService) {}
 
   @Get()
-  list(@UserId() ownerId: string) {
-    return this.prisma.travelRequest.findMany({ where: { ownerId }, include: withExpenses, orderBy: { startDate: 'desc' } });
+  async list(@UserId() ownerId: string) {
+    return (await this.prisma.travelRequest.findMany({ where: { ownerId }, include: withExpenses, orderBy: { startDate: 'desc' } })).map(withClaim);
   }
 
   @Post()
-  create(@UserId() ownerId: string, @Body() dto: CreateTravelDto) {
+  async create(@UserId() ownerId: string, @Body() dto: CreateTravelDto) {
     const startDate = new Date(dto.startDate), endDate = new Date(dto.endDate);
     this.checkDates(startDate, endDate);
     const travelNo = `TR-${startDate.getFullYear()}-${Date.now().toString().slice(-8)}`;
-    return this.prisma.travelRequest.create({ data: { ...dto, startDate, endDate, travelNo, ownerId }, include: withExpenses });
+    return withClaim(await this.prisma.travelRequest.create({ data: { ...dto, startDate, endDate, travelNo, ownerId }, include: withExpenses }));
   }
 
   @Get(':id')
-  detail(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.find(ownerId, id);
+  async detail(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return withClaim(await this.find(ownerId, id));
   }
 
   @Patch(':id')
@@ -68,7 +75,7 @@ export class TravelsController {
     const status = dto.status ?? travel.status;
     const submittedAt = status === 'DRAFT' ? null : travel.submittedAt ?? new Date();
     const paidAt = status === 'PAID' ? travel.paidAt ?? new Date() : null;
-    return this.prisma.travelRequest.update({ where: { id }, data: { ...dto, startDate, endDate, submittedAt, paidAt }, include: withExpenses });
+    return withClaim(await this.prisma.travelRequest.update({ where: { id }, data: { ...dto, startDate, endDate, submittedAt, paidAt }, include: withExpenses }));
   }
 
   @Delete(':id')

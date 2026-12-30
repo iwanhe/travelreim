@@ -1,4 +1,5 @@
 import { ExpenseCategory, Prisma } from '@prisma/client';
+import { claim } from './claim';
 
 export type ClaimTravel = Prisma.TravelRequestGetPayload<{ include: { owner: true; expenses: { include: { receipts: true } } } }>;
 type Expense = ClaimTravel['expenses'][number];
@@ -22,13 +23,13 @@ const withTime = (date: Date, time: string | null) => longDate.format(date) + (t
 const sum = (values: (Prisma.Decimal | null)[]) =>
   values.reduce<Prisma.Decimal>((total, value) => total.plus(value ?? 0), new Prisma.Decimal(0)).toNumber();
 
-function quantity(category: ExpenseCategory, expenses: Expense[]): { qty: number | null; unit: string } {
+function quantity(category: ExpenseCategory, expenses: Expense[], days: number): { qty: number | null; unit: string } {
   const entered = expenses.filter(e => e.quantity !== null).map(e => e.quantity);
   switch (category) {
     case 'HOTEL':
       return { qty: entered.length ? sum(entered) : null, unit: 'Malam' };
-    case 'MEAL': // Without an entered number of days, count the days that have a meal.
-      return { qty: entered.length ? sum(entered) : new Set(expenses.map(e => e.expenseDate.toISOString().slice(0, 10))).size || null, unit: 'Hari' };
+    case 'MEAL':
+      return { qty: days || null, unit: 'Hari' };
     case 'FUEL': // Litres only add up when every receipt has them; otherwise count the receipts.
       if (!expenses.length) return { qty: null, unit: 'Liter / Struk' };
       return entered.length === expenses.length ? { qty: sum(entered), unit: 'Liter' } : { qty: expenses.length, unit: 'Struk' };
@@ -37,12 +38,20 @@ function quantity(category: ExpenseCategory, expenses: Expense[]): { qty: number
   }
 }
 
+const rupiah = (value: number) => `Rp ${value.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+
 /** Everything the claim form shows, shared by the PDF and the Excel version. */
 export function claimForm(travel: ClaimTravel) {
   const { owner } = travel;
+  const claimed = claim(travel);
+  const result = (category: ExpenseCategory) => claimed.categories.find(c => c.category === category)!;
+  // Receipts add up to more than the claim when a cap applies, so the form says why.
+  const capNotes = ([['Uang makan', 'MEAL', travel.mealCap], ['Laundry', 'LAUNDRY', travel.laundryCap]] as const)
+    .filter(([, category]) => result(category).over.length)
+    .map(([label, category, cap]) => `${label} diajukan sesuai plafon ${rupiah(cap!.toNumber())} per hari. Total struk ${rupiah(result(category).spent)}.`);
   const rows = components.map(({ category, label }, index) => {
     const expenses = travel.expenses.filter(e => e.category === category);
-    return { no: `${'abcdef'[index]}.`, label, ...quantity(category, expenses), amount: sum(expenses.map(e => e.amount)) };
+    return { no: `${'abcdef'[index]}.`, label, ...quantity(category, expenses, result(category).days), amount: result(category).amount };
   });
   const year = travel.endDate.getUTCFullYear();
   return {
@@ -57,8 +66,8 @@ export function claimForm(travel: ClaimTravel) {
       ['Travel Type (Tanpa Breakfast / Dengan Breakfast)', travel.travelType && travelTypes[travel.travelType], 'Tujuan Dinas', travel.purpose],
     ].map(row => row.map(value => value ?? '')) as [string, string, string, string][],
     rows,
-    total: sum(travel.expenses.map(e => e.amount)),
-    notes: travel.notes ?? 'Bukti struk/e-receipt terlampir.',
+    total: claimed.total,
+    notes: [travel.notes ?? 'Bukti struk/e-receipt terlampir.', ...capNotes].join('\n'),
     // The date stays open for handwriting until the claim is marked as submitted.
     signedAt: `Jakarta, ${travel.submittedAt ? jakartaDate.format(travel.submittedAt) : `${' '.repeat(40)}${year}`}`,
     employee: owner.name,

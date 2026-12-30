@@ -55,6 +55,8 @@ model TravelRequest {
   endTime     String?
   travelType  TravelType?
   requestNo   String?
+  mealCap     Decimal?      @db.Decimal(18, 2)
+  laundryCap  Decimal?      @db.Decimal(18, 2)
   notice      String?
   notes       String?
   status      TravelStatus  @default(DRAFT)

@@ -1,10 +1,8 @@
-import type { Expense } from './api';
-
 const rupiahFormat = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const rupiah = (value: number) => rupiahFormat.format(value);
 
 // Summed in cents so that decimals stay exact.
-export const total = (expenses: Expense[]) => expenses.reduce((sum, e) => sum + Math.round(Number(e.amount) * 100), 0) / 100;
+export const add = (values: number[]) => values.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100;
 
 /** "125000.5" from the API becomes "125.000,5" in the form. */
 export const toAmountInput = (value: string) => formatAmount(value.replace('.', ','));

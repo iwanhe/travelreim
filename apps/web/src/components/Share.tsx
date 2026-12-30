@@ -1,15 +1,15 @@
-import { categories, Category, Expense } from '@/lib/api';
-import { rupiah, total } from '@/lib/format';
+import { categories, Category, Claim } from '@/lib/api';
+import { rupiah } from '@/lib/format';
 
-/** Spending per category, coloured like the sheets of a receipt book. */
-export function Share({ expenses }: { expenses: Expense[] }) {
-  const parts = (Object.keys(categories) as Category[]).map(key => ({ key, sum: total(expenses.filter(e => e.category === key)) })).filter(p => p.sum);
+/** The claim per category, coloured like the sheets of a receipt book. */
+export function Share({ claim }: { claim: Claim }) {
+  const parts = (Object.keys(categories) as Category[]).map(key => claim.categories.find(c => c.category === key)!).filter(c => c.amount);
   if (!parts.length) return null;
   return (
     <dl className="share">
-      {parts.map(({ key, sum }) => (
-        <div key={key} data-category={key} style={{ flexGrow: sum }}>
-          <dt>{categories[key]}</dt><dd>{rupiah(sum)}</dd>
+      {parts.map(({ category, amount }) => (
+        <div key={category} data-category={category} style={{ flexGrow: amount }}>
+          <dt>{categories[category]}</dt><dd>{rupiah(amount)}</dd>
         </div>
       ))}
     </dl>

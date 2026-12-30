@@ -4,15 +4,17 @@ export type Profile = { name: string; employeeNo: string | null; position: strin
 export type Status = 'DRAFT' | 'SUBMITTED' | 'PAID';
 export type Receipt = { id: string; originalName: string };
 export type Expense = { id: string; category: Category; expenseDate: string; merchant: string | null; description: string; amount: string; quantity: string | null; receipts: Receipt[] };
+/** Amounts after the daily caps, calculated by the API. */
+export type Claim = { spent: number; total: number; categories: { category: Category; spent: number; amount: number; over: { date: string; amount: number }[] }[] };
 export type Trip = { id: string; travelNo: string; destination: string; purpose: string; startDate: string; endDate: string; status: Status;
-  origin: string | null; startTime: string | null; endTime: string | null; travelType: TravelType | null; requestNo: string | null; notice: string | null; notes: string | null; expenses: Expense[] };
+  origin: string | null; startTime: string | null; endTime: string | null; travelType: TravelType | null; requestNo: string | null; mealCap: string | null; laundryCap: string | null; claim: Claim; notice: string | null; notes: string | null; expenses: Expense[] };
 
 // In the order of the claim form.
 export const categories: Record<Category, string> = {
   TRANSPORT: 'Pesawat, kereta, travel', HOTEL: 'Hotel', LOCAL_TRANSPORT: 'Ke/dari bandara, stasiun', MEAL: 'Makan', LAUNDRY: 'Laundry', FUEL: 'BBM',
 };
-/** Categories that the claim form also counts. */
-export const quantities: Partial<Record<Category, string>> = { HOTEL: 'Jumlah malam', MEAL: 'Jumlah hari (opsional)', FUEL: 'Jumlah liter (opsional)' };
+/** What the quantity means. For meals and laundry it raises the daily cap. */
+export const quantities: Partial<Record<Category, string>> = { HOTEL: 'Jumlah malam', MEAL: 'Jumlah hari (opsional)', LAUNDRY: 'Untuk berapa hari (opsional)', FUEL: 'Jumlah liter (opsional)' };
 export const statuses: Record<Status, string> = { DRAFT: 'Draft', SUBMITTED: 'Diajukan', PAID: 'Dibayar' };
 
 export class ApiError extends Error {

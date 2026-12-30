@@ -70,6 +70,8 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .summary { margin-bottom: 28px; }
 .summary .muted { margin-top: 4px; }
 .total { font-size: clamp(2.5rem, 12.5vw, 3.5rem); line-height: 1; font-stretch: 74%; font-weight: 700; margin: 22px 0 14px; letter-spacing: -0.01em; }
+.over { color: var(--alert); font-weight: 600; margin-top: 8px; }
+.total + .over { margin: -4px 0 14px; }
 .share { display: flex; flex-wrap: wrap; border-radius: 8px; overflow: hidden; }
 .share div { background: var(--sheet); padding: 10px 12px; flex-basis: 0; min-width: fit-content; }
 .share dt { font-size: 0.875rem; }

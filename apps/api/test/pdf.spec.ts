@@ -24,7 +24,7 @@ describe('PdfService', () => {
   const date = new Date('2026-12-27');
   const travel = (receipts: number, storageName?: string, extra: object = {}) => ({
     travelNo: 'TR-TEST', origin: null, destination: 'Semarang', purpose: 'Kunjungan kerja', startDate: date, endDate: date,
-    startTime: null, endTime: null, travelType: null, requestNo: null, notice: null, notes: null, submittedAt: null,
+    startTime: null, endTime: null, travelType: null, requestNo: null, mealCap: null, laundryCap: null, notice: null, notes: null, submittedAt: null,
     owner: { name: 'Tester', employeeNo: null, position: null, department: null, costCenter: null, approverName: null },
     expenses: Array.from({ length: receipts }, (_, i) => ({
       category: 'MEAL', amount: new Prisma.Decimal('125000'), quantity: null, expenseDate: date,

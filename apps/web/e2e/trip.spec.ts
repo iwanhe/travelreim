@@ -94,6 +94,22 @@ test('remembers employee details and trip details for the claim form', async ({ 
   await expect(page.getByRole('radio', { name: 'Tanpa breakfast' })).toBeChecked();
 });
 
+test('limits the claim to the daily cap', async ({ page }, info) => {
+  await newTrip(page, `Blora ${info.project.name}`);
+  await page.getByRole('button', { name: 'Ubah' }).click();
+  await page.getByLabel('Plafon makan per hari').fill('150000');
+  await page.getByRole('button', { name: 'Simpan perjalanan' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await fillExpense(page, 'Makan', '330000', 'Makan malam');
+  await save(page);
+  await expect(page.getByTestId('total')).toHaveText(/150\.000/);
+  await expect(page.getByText(/Pengeluaran Rp.330\.000, di atas plafon Rp.180\.000/)).toBeVisible();
+  await page.getByRole('button', { name: /Makan malam/ }).click();
+  await page.getByLabel('Jumlah hari').fill('2');
+  await save(page);
+  await expect(page.getByTestId('total')).toHaveText(/300\.000/);
+});
+
 test('views and deletes a receipt, an expense and a trip', async ({ page }, info) => {
   const name = `Solo ${info.project.name}`;
   page.on('dialog', dialog => dialog.accept());

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ProfileForm } from '@/components/ProfileForm';
 import { TripForm } from '@/components/TripForm';
 import { api, ApiError, errorText, statuses, Trip } from '@/lib/api';
-import { dateRange, rupiah, total } from '@/lib/format';
+import { add, dateRange, rupiah } from '@/lib/format';
 
 export default function Trips() {
   const router = useRouter();
@@ -34,14 +34,14 @@ export default function Trips() {
       {trips && <>
         <section className="headline">
           <h1>Perjalanan</h1>
-          {trips.length > 0 && <p>{unpaid.length ? <>Belum dibayar <strong className="figure">{rupiah(total(unpaid.flatMap(t => t.expenses)))}</strong> dari {unpaid.length} perjalanan</> : 'Semua perjalanan sudah dibayar.'}</p>}
+          {trips.length > 0 && <p>{unpaid.length ? <>Belum dibayar <strong className="figure">{rupiah(add(unpaid.map(t => t.claim.total)))}</strong> dari {unpaid.length} perjalanan</> : 'Semua perjalanan sudah dibayar.'}</p>}
         </section>
         {trips.length === 0
           ? <p className="empty">Belum ada perjalanan. Buat satu, lalu tambahkan biaya dan foto kwitansinya.</p>
           : <ul className="trips">{trips.map(trip => (
               <li key={trip.id}><Link href={`/trips/${trip.id}`}>
                 <span className="trip-name">{trip.destination}</span>
-                <span className="figure trip-total">{rupiah(total(trip.expenses))}</span>
+                <span className="figure trip-total">{rupiah(trip.claim.total)}</span>
                 <span className="muted">{dateRange(trip.startDate, trip.endDate)}</span>
                 <span className="status" data-status={trip.status}>{statuses[trip.status]}</span>
               </Link></li>))}
@@ -49,7 +49,7 @@ export default function Trips() {
         <div className="dock"><button className="primary" onClick={() => setAdding(true)}>Perjalanan baru</button></div>
       </>}
       {editingProfile && <ProfileForm onClose={() => setEditingProfile(false)} />}
-      {adding && <TripForm lastOrigin={trips?.[0]?.origin} onClose={() => setAdding(false)} onSaved={trip => router.push(`/trips/${trip.id}`)} />}
+      {adding && <TripForm last={trips?.[0]} onClose={() => setAdding(false)} onSaved={trip => router.push(`/trips/${trip.id}`)} />}
     </main>
   );
 }

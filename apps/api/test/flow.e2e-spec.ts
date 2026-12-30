@@ -110,6 +110,16 @@ describe('personal reimbursement', () => {
     await http().get(`/api/travels/${travel.id}/xlsx`).set(as('other')).expect(404);
   });
 
+  it('returns what may be claimed under the daily caps', async () => {
+    const travel = (await http().post('/api/travels').set(as()).send({ ...trip, mealCap: '150000', laundryCap: '' }).expect(201)).body;
+    expect(travel).toMatchObject({ mealCap: '150000', laundryCap: null, claim: { spent: 0, total: 0 } });
+    await addExpense(travel.id, { amount: '330000' }).expect(201);
+    const { claim } = (await http().get(`/api/travels/${travel.id}`).set(as()).expect(200)).body;
+    expect(claim).toMatchObject({ spent: 330000, total: 150000 });
+    expect(claim.categories.find((c: any) => c.category === 'MEAL').over).toEqual([{ date: '2026-12-27', amount: 180000 }]);
+    await http().patch(`/api/travels/${travel.id}`).set(as()).send({ mealCap: '-1' }).expect(400);
+  });
+
   it('tracks the status in both directions', async () => {
     const { id } = await newTravel();
     const submitted = (await setStatus(id, 'SUBMITTED').expect(200)).body;
