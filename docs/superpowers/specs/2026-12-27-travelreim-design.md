@@ -15,6 +15,12 @@ Buat perjalanan → isi biaya → unggah kwitansi → unduh PDF. Status Draft, D
 - Stack tetap: Next.js, NestJS, PostgreSQL, Prisma, PDFKit, Nginx, systemd. Menulis ulang menjadi satu aplikasi Next.js dengan SQLite akan lebih ringan, tetapi API ini sudah berfungsi dan teruji.
 - Di luar cakupan: OCR, multi-user, integrasi ERP, bukti berformat PDF.
 
+## Formulir LPJ
+- Halaman pertama PDF mengikuti formulir klaim (LPJ); versi Excel memakai sel yang sama dengan formulir asli.
+- Enam komponen biaya: transportasi, hotel, transport bandara/stasiun, makan, laundry, BBM.
+- Qty: hotel = jumlah malam; makan = jumlah hari yang diisi, atau jumlah tanggal yang memiliki biaya makan; BBM = liter jika semua struk mencantumkannya, selain itu jumlah struk.
+- Tanggal tanda tangan kosong selama Draft, dan memakai tanggal pengajuan setelah status Diajukan.
+
 ## Tahap
 1. **Fondasi (selesai).** Build, migrasi, PDF, tes otomatis di x64 dan ARM64.
 2. **API pribadi (selesai).** Approval dibuang; edit, hapus, dan lihat kwitansi ditambah; login dibatasi; dependency diperbarui.

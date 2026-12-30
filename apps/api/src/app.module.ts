@@ -9,7 +9,9 @@ import { HealthController } from './health.controller';
 import { AuthController } from './auth.controller';
 import { TravelsController } from './travels.controller';
 import { ExpensesController } from './expenses.controller';
+import { ExcelService } from './excel.service';
 import { PdfService } from './pdf.service';
+import { ProfileController } from './profile.controller';
 import { StorageService } from './storage.service';
 import { ReceiptsController } from './receipts.controller';
 import { JwtAuthGuard } from './auth.guard';
@@ -20,7 +22,7 @@ import { JwtAuthGuard } from './auth.guard';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
     JwtModule.register({ secret: process.env.JWT_SECRET, signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '30d') as StringValue } }),
   ],
-  controllers: [HealthController, AuthController, TravelsController, ExpensesController, ReceiptsController],
-  providers: [PrismaService, PdfService, StorageService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
+  controllers: [HealthController, AuthController, TravelsController, ExpensesController, ReceiptsController, ProfileController],
+  providers: [PrismaService, PdfService, ExcelService, StorageService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AppModule {}

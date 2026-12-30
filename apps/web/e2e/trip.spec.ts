@@ -12,8 +12,8 @@ async function newTrip(page: Page, destination: string) {
   await page.getByRole('button', { name: 'Perjalanan baru' }).click();
   await page.getByLabel('Tujuan').fill(destination);
   await page.getByLabel('Keperluan').fill('Kunjungan kerja');
-  await page.getByLabel('Berangkat').fill('2026-12-27');
-  await page.getByLabel('Pulang').fill('2026-12-29');
+  await page.getByLabel('Berangkat', { exact: true }).fill('2026-12-27');
+  await page.getByLabel('Pulang', { exact: true }).fill('2026-12-29');
   await page.getByRole('button', { name: 'Simpan perjalanan' }).click();
   await expect(page.getByRole('heading', { name: destination })).toBeVisible();
 }
@@ -22,7 +22,7 @@ async function fillExpense(page: Page, category: string, amount: string, descrip
   await page.getByRole('button', { name: 'Tambah biaya' }).click();
   await page.getByText(category, { exact: true }).last().click();
   await page.getByLabel('Nominal').fill(amount);
-  await page.getByLabel('Keterangan').fill(description);
+  await page.getByLabel('Keterangan', { exact: true }).fill(description);
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Simpan biaya' }).click();
 
@@ -36,7 +36,7 @@ test('trip, expenses with photos, status, PDF', async ({ page }, info) => {
   await save(page);
   await expect(page.getByTestId('total')).toHaveText(/125\.000/);
 
-  await fillExpense(page, 'Transportasi', '80500,50', 'Taksi ke hotel');
+  await fillExpense(page, 'Ke/dari bandara, stasiun', '80500,50', 'Taksi ke hotel');
   await save(page);
   await expect(page.getByTestId('total')).toHaveText(/205\.500,5/);
   await expect(page.getByText('1 biaya belum punya foto kwitansi.')).toBeVisible();
@@ -48,6 +48,14 @@ test('trip, expenses with photos, status, PDF', async ({ page }, info) => {
   await save(page);
   await expect(page.getByText(/belum punya foto/)).toBeHidden();
   await expect(page.getByTestId('total')).toHaveText(/205\.500,5/);
+
+  await fillExpense(page, 'Hotel', '900000', 'Hotel dekat kantor');
+  await page.getByLabel('Jumlah malam').fill('2');
+  await page.getByLabel('Pilih dari galeri').setInputFiles(await photo('d.jpg'));
+  await save(page);
+  await expect(page.getByTestId('total')).toHaveText(/1\.105\.500,5/);
+  const [excel] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Unduh Excel' }).click()]);
+  expect(excel.suggestedFilename()).toMatch(/^TR-2026-\d+-LPJ\.xlsx$/);
 
   await page.getByText('Diajukan', { exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Diajukan' })).toBeChecked();
@@ -63,6 +71,27 @@ test('trip, expenses with photos, status, PDF', async ({ page }, info) => {
 
   await page.getByRole('link', { name: 'Semua perjalanan' }).click();
   await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('Diajukan');
+});
+
+test('remembers employee details and trip details for the claim form', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Data karyawan' }).click();
+  await page.getByLabel('NIK').fill('00123');
+  await page.getByRole('button', { name: 'Simpan data' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Data karyawan' }).click();
+  await expect(page.getByLabel('NIK')).toHaveValue('00123');
+
+  await newTrip(page, `Tegal ${info.project.name}`);
+  await page.getByRole('button', { name: 'Ubah' }).click();
+  await page.getByLabel('Berangkat dari').fill('Kudus');
+  await page.getByLabel('Jam berangkat').fill('07:30');
+  await page.getByText('Tanpa breakfast').click();
+  await page.getByRole('button', { name: 'Simpan perjalanan' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Ubah' }).click();
+  await expect(page.getByLabel('Jam berangkat')).toHaveValue('07:30');
+  await expect(page.getByRole('radio', { name: 'Tanpa breakfast' })).toBeChecked();
 });
 
 test('views and deletes a receipt, an expense and a trip', async ({ page }, info) => {
@@ -117,8 +146,8 @@ test('asks before discarding an unsaved expense', async ({ page }, info) => {
   await fillExpense(page, 'Makan', '10000', 'Kopi');
   page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Tutup' }).click();
-  await expect(page.getByLabel('Keterangan')).toHaveValue('Kopi');
+  await expect(page.getByLabel('Keterangan', { exact: true })).toHaveValue('Kopi');
   page.once('dialog', dialog => dialog.dismiss());
   await page.keyboard.press('Escape');
-  await expect(page.getByLabel('Keterangan')).toBeVisible();
+  await expect(page.getByLabel('Keterangan', { exact: true })).toBeVisible();
 });

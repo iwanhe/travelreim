@@ -1,10 +1,18 @@
-export type Category = 'MEAL' | 'TRANSPORT' | 'LAUNDRY';
+export type Category = 'TRANSPORT' | 'HOTEL' | 'LOCAL_TRANSPORT' | 'MEAL' | 'LAUNDRY' | 'FUEL';
+export type TravelType = 'WITHOUT_BREAKFAST' | 'WITH_BREAKFAST';
+export type Profile = { name: string; employeeNo: string | null; position: string | null; department: string | null; costCenter: string | null; approverName: string | null };
 export type Status = 'DRAFT' | 'SUBMITTED' | 'PAID';
 export type Receipt = { id: string; originalName: string };
-export type Expense = { id: string; category: Category; expenseDate: string; merchant: string | null; description: string; amount: string; receipts: Receipt[] };
-export type Trip = { id: string; travelNo: string; destination: string; purpose: string; startDate: string; endDate: string; status: Status; expenses: Expense[] };
+export type Expense = { id: string; category: Category; expenseDate: string; merchant: string | null; description: string; amount: string; quantity: string | null; receipts: Receipt[] };
+export type Trip = { id: string; travelNo: string; destination: string; purpose: string; startDate: string; endDate: string; status: Status;
+  origin: string | null; startTime: string | null; endTime: string | null; travelType: TravelType | null; requestNo: string | null; notice: string | null; notes: string | null; expenses: Expense[] };
 
-export const categories: Record<Category, string> = { MEAL: 'Makan', TRANSPORT: 'Transportasi', LAUNDRY: 'Laundry' };
+// In the order of the claim form.
+export const categories: Record<Category, string> = {
+  TRANSPORT: 'Pesawat, kereta, travel', HOTEL: 'Hotel', LOCAL_TRANSPORT: 'Ke/dari bandara, stasiun', MEAL: 'Makan', LAUNDRY: 'Laundry', FUEL: 'BBM',
+};
+/** Categories that the claim form also counts. */
+export const quantities: Partial<Record<Category, string>> = { HOTEL: 'Jumlah malam', MEAL: 'Jumlah hari (opsional)', FUEL: 'Jumlah liter (opsional)' };
 export const statuses: Record<Status, string> = { DRAFT: 'Draft', SUBMITTED: 'Diajukan', PAID: 'Dibayar' };
 
 export class ApiError extends Error {

@@ -13,6 +13,8 @@ class CreateExpenseDto {
   // A string keeps the exact decimal value; the limits match Decimal(18,2).
   @Matches(/^(?=.*[1-9])\d{1,16}(\.\d{1,2})?$/, { message: 'amount must be a positive number with at most 2 decimals' }) amount!: string;
   @IsOptional() @IsString() merchant?: string;
+  // Nights for a hotel, days for meals, litres for fuel.
+  @IsOptional() @Matches(/^(?=.*[1-9])\d{1,6}(\.\d{1,2})?$/, { message: 'quantity must be a positive number with at most 2 decimals' }) quantity?: string | null;
 }
 class UpdateExpenseDto extends PartialType(CreateExpenseDto, { skipNullProperties: false }) {}
 

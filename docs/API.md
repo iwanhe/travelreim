@@ -7,6 +7,7 @@ All endpoints are prefixed with `/api`. Everything except login and health requi
 | GET | /health | Health check (public) |
 | POST | /auth/login | Login (public, 10 attempts per minute per address) |
 | POST | /auth/logout | Logout (public) |
+| GET, PATCH | /profile | Employee details for the claim form |
 | GET, POST | /travels | List or create trips |
 | GET, PATCH, DELETE | /travels/:id | Read, edit or delete a trip |
 | POST | /travels/:id/expenses | Add an expense |
@@ -14,10 +15,13 @@ All endpoints are prefixed with `/api`. Everything except login and health requi
 | POST | /expenses/:id/receipts | Upload receipts: multipart field `files`, up to 10 images of 8 MB, JPEG/PNG/WebP |
 | GET | /receipts/:id/file | View a receipt; `?thumb=1` returns a 240 px square |
 | DELETE | /receipts/:id | Delete a receipt |
-| GET | /travels/:id/pdf?perPage=2\|4\|6 | Generate the PDF (default 4) |
+| GET | /travels/:id/pdf?perPage=2\|4\|6 | Claim form and receipts as PDF (default 4 per page) |
+| GET | /travels/:id/xlsx | Claim form as Excel |
 
 Trip: `{"destination":"Semarang","purpose":"Site visit","startDate":"2026-12-27","endDate":"2026-12-29"}`
 
-Expense: `{"category":"MEAL","expenseDate":"2026-12-27","merchant":"Restaurant","description":"Lunch","amount":"125000"}`. `merchant` is optional; `category` is `MEAL`, `TRANSPORT` or `LAUNDRY`.
+Expense: `{"category":"MEAL","expenseDate":"2026-12-27","merchant":"Restaurant","description":"Lunch","amount":"125000"}`. `merchant` and `quantity` are optional. `category` is `TRANSPORT`, `HOTEL`, `LOCAL_TRANSPORT`, `MEAL`, `LAUNDRY` or `FUEL`; `quantity` means nights, days or litres.
+
+Optional trip fields for the claim form: `origin`, `startTime` and `endTime` (`HH:mm`), `travelType` (`WITHOUT_BREAKFAST` or `WITH_BREAKFAST`), `requestNo`, `notice`, `notes`.
 
 Status is a personal note, not an approval: `PATCH /travels/:id` with `{"status":"DRAFT|SUBMITTED|PAID"}`, in any direction.

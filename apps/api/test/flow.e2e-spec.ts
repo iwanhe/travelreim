@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as bcrypt from 'bcrypt';
+import { Workbook } from 'exceljs';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -76,6 +77,37 @@ describe('personal reimbursement', () => {
     }
     const pdf = await http().get(`/api/travels/${travel.id}/pdf?perPage=2`).set(as()).buffer().expect(200);
     expect((pdf.body as Buffer).toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3);
+  });
+
+  it('fills the claim form in Excel from the profile, the trip and the expenses', async () => {
+    const profile = { name: 'Nama Saya', employeeNo: '00123', position: 'Manager', department: 'IT', costCenter: 'CC-1', approverName: 'Nama Atasan' };
+    expect((await http().patch('/api/profile').set(as()).send(profile).expect(200)).body).toEqual(profile);
+    expect((await http().get('/api/profile').set(as('other')).expect(200)).body).toMatchObject({ name: 'other', employeeNo: null });
+    await http().patch('/api/profile').set(as()).send({ name: null }).expect(400);
+
+    const travel = (await http().post('/api/travels').set(as()).send({
+      ...trip, origin: 'Kudus', startTime: '07:30', endTime: '', travelType: 'WITHOUT_BREAKFAST', requestNo: 'REQ-9', notes: '=1+1',
+    }).expect(201)).body;
+    expect(travel).toMatchObject({ endTime: null, notice: null });
+    await addExpense(travel.id, { category: 'HOTEL', amount: '900000', quantity: '2' }).expect(201);
+    await addExpense(travel.id, { category: 'FUEL', amount: '300000.50' }).expect(201);
+    await addExpense(travel.id, { quantity: '0' }).expect(400);
+    await http().patch(`/api/travels/${travel.id}`).set(as()).send({ startTime: '25:00' }).expect(400);
+
+    const response = await http().get(`/api/travels/${travel.id}/xlsx`).set(as()).buffer().parse((res, done) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', () => done(null, Buffer.concat(chunks)));
+    }).expect(200);
+    const book = new Workbook();
+    await book.xlsx.load(response.body);
+    const cell = (address: string) => book.getWorksheet('LPJ')!.getCell(address);
+    expect(['C5', 'E5', 'C6', 'E6', 'C7', 'E7', 'C8', 'E8', 'C9', 'C10', 'E10'].map(a => cell(a).value)).toEqual(
+      ['Nama Saya', '00123', 'Manager', 'REQ-9', 'IT', 'CC-1', 'Kudus', 'Semarang', '27 Desember 2026 (07:30)', 'Tanpa Breakfast', 'Business visit']);
+    expect([cell('C15').value, cell('E15').value, cell('E19').value]).toEqual([2, 900000, 300000.5]);
+    expect(cell('E20').value).toEqual({ formula: 'SUM(E14:E19)', result: 1200000.5 });
+    expect(cell('A23').value).toBe('=1+1'); // stays text, never a formula
+    expect(cell('C28').value).toBe('( Nama Atasan )');
+    await http().get(`/api/travels/${travel.id}/xlsx`).set(as('other')).expect(404);
   });
 
   it('tracks the status in both directions', async () => {

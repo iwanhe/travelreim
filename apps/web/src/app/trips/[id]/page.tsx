@@ -70,12 +70,13 @@ export default function TripPage() {
           </section>)}
 
           {expenses.length > 0 && <section className="print">
-            <h2>Cetak PDF</h2>
+            <h2>Formulir LPJ</h2>
             <fieldset className="segments">
               <legend>Kwitansi per halaman</legend>
               {[2, 4, 6].map(n => <label key={n}><input type="radio" name="perPage" checked={perPage === n} onChange={() => setPerPage(n)} />{n}</label>)}
             </fieldset>
             <a className="button" href={`/api/travels/${trip.id}/pdf?perPage=${perPage}`} target="_blank" rel="noreferrer">Buka PDF, {pages} halaman A4</a>
+            <a className="button" href={`/api/travels/${trip.id}/xlsx`}>Unduh Excel</a>
           </section>}
           <button className="danger" onClick={removeTrip}>Hapus perjalanan</button>
         </section>

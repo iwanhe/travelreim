@@ -1,18 +1,29 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { applyDecorators, BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import { PartialType } from '@nestjs/mapped-types';
-import { TravelStatus } from '@prisma/client';
-import { IsDateString, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { TravelStatus, TravelType } from '@prisma/client';
+import { IsDateString, IsIn, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 import { Response } from 'express';
+import { ExcelService } from './excel.service';
+import { OptionalText } from './optional-text.decorator';
 import { PdfService } from './pdf.service';
 import { PrismaService } from './prisma.service';
 import { StorageService } from './storage.service';
 import { UserId } from './user-id.decorator';
+
+const OptionalTime = () => applyDecorators(OptionalText(), Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'time must be HH:mm' }));
 
 class CreateTravelDto {
   @IsString() @MinLength(2) destination!: string;
   @IsString() @MinLength(3) purpose!: string;
   @IsDateString() startDate!: string;
   @IsDateString() endDate!: string;
+  @OptionalText() origin?: string | null;
+  @OptionalTime() startTime?: string | null;
+  @OptionalTime() endTime?: string | null;
+  @IsOptional() @IsIn(Object.values(TravelType)) travelType?: TravelType | null;
+  @OptionalText() requestNo?: string | null;
+  @OptionalText(300) notice?: string | null;
+  @OptionalText(1000) notes?: string | null;
 }
 class UpdateTravelDto extends PartialType(CreateTravelDto, { skipNullProperties: false }) {
   @IsOptional() @IsIn(Object.values(TravelStatus)) status?: TravelStatus;
@@ -27,7 +38,7 @@ const withExpenses = {
 
 @Controller('travels')
 export class TravelsController {
-  constructor(private prisma: PrismaService, private pdf: PdfService, private storage: StorageService) {}
+  constructor(private prisma: PrismaService, private pdf: PdfService, private excel: ExcelService, private storage: StorageService) {}
 
   @Get()
   list(@UserId() ownerId: string) {
@@ -72,12 +83,26 @@ export class TravelsController {
   async pdfFile(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string, @Query('perPage') perPage: string | undefined, @Res() res: Response) {
     const count = Number(perPage ?? 4);
     if (![2, 4, 6].includes(count)) throw new BadRequestException('perPage must be 2, 4 or 6');
-    const travel = await this.prisma.travelRequest.findFirst({ where: { id, ownerId }, include: { ...withExpenses, owner: true } });
-    if (!travel) throw new NotFoundException();
+    const travel = await this.findForClaim(ownerId, id);
     const buffer = await this.pdf.generate(travel, count);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${travel.travelNo}-reimbursement.pdf"`);
+    res.setHeader('Content-Disposition', `inline; filename="${travel.travelNo}-LPJ.pdf"`);
     res.send(buffer);
+  }
+
+  @Get(':id/xlsx')
+  async excelFile(@UserId() ownerId: string, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const travel = await this.findForClaim(ownerId, id);
+    const buffer = await this.excel.generate(travel);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${travel.travelNo}-LPJ.xlsx"`);
+    res.send(buffer);
+  }
+
+  private async findForClaim(ownerId: string, id: string) {
+    const travel = await this.prisma.travelRequest.findFirst({ where: { id, ownerId }, include: { ...withExpenses, owner: true } });
+    if (!travel) throw new NotFoundException();
+    return travel;
   }
 
   private async find(ownerId: string, id: string) {

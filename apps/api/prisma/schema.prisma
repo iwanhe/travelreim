@@ -8,9 +8,17 @@ datasource db {
 }
 
 enum ExpenseCategory {
-  MEAL
   TRANSPORT
+  HOTEL
+  LOCAL_TRANSPORT
+  MEAL
   LAUNDRY
+  FUEL
+}
+
+enum TravelType {
+  WITHOUT_BREAKFAST
+  WITH_BREAKFAST
 }
 
 enum TravelStatus {
@@ -24,6 +32,11 @@ model User {
   name         String
   email        String          @unique
   passwordHash String
+  employeeNo   String?
+  position     String?
+  department   String?
+  costCenter   String?
+  approverName String?
   createdAt    DateTime        @default(now())
   travels      TravelRequest[]
 }
@@ -33,10 +46,17 @@ model TravelRequest {
   travelNo    String        @unique
   ownerId     String        @db.Uuid
   owner       User          @relation(fields: [ownerId], references: [id])
+  origin      String?
   destination String
   purpose     String
   startDate   DateTime
+  startTime   String?
   endDate     DateTime
+  endTime     String?
+  travelType  TravelType?
+  requestNo   String?
+  notice      String?
+  notes       String?
   status      TravelStatus  @default(DRAFT)
   submittedAt DateTime?
   paidAt      DateTime?
@@ -54,6 +74,7 @@ model ExpenseItem {
   merchant    String?
   description String
   amount      Decimal         @db.Decimal(18, 2)
+  quantity    Decimal?        @db.Decimal(8, 2)
   createdAt   DateTime        @default(now())
   receipts    Receipt[]
 }

@@ -1,61 +1,123 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import { ClaimForm, ClaimTravel, claimForm, components } from './claim-form';
 import { receiptPath } from './storage.service';
+
+type Doc = InstanceType<typeof PDFDocument>;
+type Style = { fill?: string; color?: string; bold?: boolean; italic?: boolean; size?: number; align?: 'left' | 'center' | 'right'; top?: boolean; border?: boolean };
+
+const LEFT = 42, WIDTH = 511;
+const DARK = '#1e293b', NAVY = '#1b365d', BAR = '#2c5282', LABEL = '#ebf3fa', RULE = '#cbd5e1';
+const number = (value: number) => value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 
 @Injectable()
 export class PdfService {
-  async generate(travel: any, perPage: number): Promise<Buffer> {
+  async generate(travel: ClaimTravel, perPage: number): Promise<Buffer> {
     if (![2, 4, 6].includes(perPage)) throw new Error('perPage must be 2, 4, or 6');
-    const doc = new PDFDocument({ size: 'A4', margin: 36, autoFirstPage: true, bufferPages: false, info: { Title: `Travel reimbursement ${travel.travelNo}`, Author: 'TRAVELREIM' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: `LPJ ${travel.travelNo}`, Author: 'TRAVELREIM' } });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
     const finished = new Promise<Buffer>((resolve, reject) => { doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
-    const expenses = travel.expenses ?? [];
-    const total = expenses.reduce((sum: number, e: any) => sum + Number(e.amount), 0);
-    doc.fontSize(22).fillColor('#172033').text('TRAVEL REIMBURSEMENT', { align: 'left' });
-    doc.moveDown(0.5).fontSize(12).text(`No: ${travel.travelNo}`);
-    doc.text(`Name: ${travel.owner?.name ?? '-'}`);
-    doc.text(`Destination: ${travel.destination ?? '-'}`);
-    doc.moveDown(1.5).fontSize(14).text('Ringkasan Pengeluaran');
-    const categories = ['MEAL', 'TRANSPORT', 'LAUNDRY'];
-    let y = doc.y + 12;
-    doc.fontSize(10).fillColor('#334155');
-    doc.text('Kategori', 42, y); doc.text('Transaksi', 230, y); doc.text('Total', 330, y, { width: 220, align: 'right' });
-    y += 18; doc.moveTo(42, y).lineTo(553, y).strokeColor('#cbd5e1').stroke(); y += 10;
-    for (const category of categories) {
-      const rows = expenses.filter((e: any) => e.category === category);
-      const amount = rows.reduce((s: number, e: any) => s + Number(e.amount), 0);
-      doc.text(category, 42, y); doc.text(String(rows.length), 230, y); doc.text(`Rp ${amount.toLocaleString('id-ID')}`, 330, y, { width: 220, align: 'right' }); y += 22;
+    this.form(doc, claimForm(travel));
+    this.receipts(doc, travel, perPage);
+    doc.end();
+    return finished;
+  }
+
+  /** First page: the claim form. Column widths follow the Excel form, with more room for the employee's details. */
+  private form(doc: Doc, form: ClaimForm) {
+    const font = (s: Style) => doc.font(s.bold ? 'Helvetica-Bold' : s.italic ? 'Helvetica-Oblique' : 'Helvetica').fontSize(s.size ?? 9);
+    const heightOf = (text: string, width: number, s: Style = {}) => { font(s); return doc.heightOfString(text || ' ', { width: width - 12 }) + 10; };
+    const cell = (x: number, y: number, width: number, height: number, text: string, s: Style = {}) => {
+      if (s.fill) doc.rect(x, y, width, height).fill(s.fill);
+      if (s.border !== false) doc.rect(x, y, width, height).lineWidth(0.7).stroke(RULE);
+      if (!text) return;
+      const textHeight = heightOf(text, width, s) - 10;
+      // The height limit keeps very long text inside its cell and on this page.
+      doc.fillColor(s.color ?? DARK).text(text, x + 6, s.top ? y + 6 : y + Math.max(3, (height - textHeight) / 2 + 1), { width: width - 12, height: height - 5, align: s.align ?? 'left', ellipsis: true });
+    };
+    const bar = (y: number, text: string) => { cell(LEFT, y, WIDTH, 20, text, { fill: BAR, color: '#ffffff', bold: true, border: false }); return y + 20; };
+
+    let y = 48;
+    cell(LEFT, y, WIDTH, 26, form.title, { fill: NAVY, color: '#ffffff', bold: true, size: 13, align: 'center', border: false });
+    y += 26;
+    if (form.notice) {
+      const style: Style = { fill: '#fff8e1', color: '#92400e', bold: true, size: 8, align: 'center' };
+      const height = Math.min(60, Math.max(22, heightOf(form.notice, WIDTH, style)));
+      cell(LEFT, y, WIDTH, height, form.notice, style);
+      y += height;
     }
-    doc.moveTo(42, y).lineTo(553, y).stroke(); y += 16;
-    doc.fontSize(13).fillColor('#0f172a').text(`TOTAL: Rp ${total.toLocaleString('id-ID')}`, 42, y, { width: 511, align: 'right' });
-    const receipts = expenses.flatMap((expense: any) => (expense.receipts ?? []).map((receipt: any) => ({ ...receipt, expense })));
+    y = bar(y + 8, 'DATA PERJALANAN DINAS (RUTE & TUJUAN)');
+    const label: Style = { fill: LABEL, bold: true };
+    const half = [130, 125, 116, 140];
+    for (const row of form.details) {
+      const height = Math.min(56, Math.max(22, ...row.map((text, i) => heightOf(text, half[i], i % 2 ? {} : label))));
+      let x = LEFT;
+      row.forEach((text, i) => { cell(x, y, half[i], height, text, i % 2 ? {} : label); x += half[i]; });
+      y += height;
+    }
+
+    y = bar(y + 8, '1. PERINCIAN BIAYA');
+    const columns = [30, 243, 60, 78, 100];
+    const aligns: Style['align'][] = ['center', 'left', 'center', 'center', 'right'];
+    const tableRow = (values: string[], height: number, style: (i: number) => Style) => {
+      let x = LEFT;
+      values.forEach((text, i) => { cell(x, y, columns[i], height, text, style(i)); x += columns[i]; });
+      y += height;
+    };
+    tableRow(['No', 'Komponen Biaya', 'Qty', 'Satuan', 'Nominal (Rp)'], 21, () => ({ ...label, align: 'center' }));
+    for (const row of form.rows) {
+      tableRow([row.no, row.label, row.qty === null ? '' : number(row.qty), row.unit, number(row.amount)], 20, i => ({ align: aligns[i] }));
+    }
+    const total: Style = { fill: LABEL, bold: true, color: NAVY, align: 'right' };
+    cell(LEFT, y, WIDTH - 100, 22, 'TOTAL', total);
+    cell(LEFT + WIDTH - 100, y, 100, 22, number(form.total), total);
+    y += 22;
+
+    y = bar(y + 8, '2. KETERANGAN LAIN - LAIN');
+    const notes: Style = { size: 8, italic: true, color: '#475569', top: true };
+    const notesHeight = Math.min(150, Math.max(42, heightOf(form.notes, WIDTH, notes)));
+    cell(LEFT, y, WIDTH, notesHeight, form.notes, notes);
+    y += notesHeight + 10;
+    cell(LEFT, y, WIDTH, 18, form.signedAt, { border: false });
+    y += 18;
+    const left = 255, right = WIDTH - left;
+    const signature = (height: number, a: string, b: string, s: Style = {}) => {
+      cell(LEFT, y, left, height, a, { align: 'center', ...s });
+      cell(LEFT + left, y, right, height, b, { align: 'center', ...s });
+      y += height;
+    };
+    signature(18, 'Diajukan oleh Karyawan,', 'Menyetujui,', label);
+    signature(52, '', '');
+    signature(18, `( ${form.employee} )`, `( ${form.approver} )`);
+  }
+
+  private receipts(doc: Doc, travel: ClaimTravel, perPage: number) {
+    const receipts = travel.expenses.flatMap(expense => expense.receipts.map(receipt => ({ ...receipt, expense })));
+    const labels = Object.fromEntries(components.map(c => [c.category, c.label]));
     const columns = perPage === 2 ? 1 : 2;
     const rows = perPage / columns;
     // The grid must end above the bottom margin: PDFKit adds a page for any text placed below it.
-    const gridTop = 68, pageWidth = 511, gap = 12;
-    const pageHeight = doc.page.height - doc.page.margins.bottom - gridTop;
-    const cellW = (pageWidth - gap * (columns - 1)) / columns;
-    const cellH = (pageHeight - gap * (rows - 1)) / rows;
+    const gridTop = 68, gap = 12;
+    const gridHeight = doc.page.height - doc.page.margins.bottom - gridTop;
+    const cellW = (WIDTH - gap * (columns - 1)) / columns;
+    const cellH = (gridHeight - gap * (rows - 1)) / rows;
     for (let offset = 0; offset < receipts.length; offset += perPage) {
-      doc.addPage();
-      doc.fontSize(12).fillColor('#172033').text(`${travel.travelNo} — Bukti Pengeluaran`, 42, 30);
-      doc.fontSize(8).fillColor('#64748b').text(`Halaman ${Math.floor(offset / perPage) + 1} dari ${Math.ceil(receipts.length / perPage)}`, 42, 47);
-      const batch = receipts.slice(offset, offset + perPage);
-      for (let i = 0; i < batch.length; i++) {
-        const item = batch[i]; const col = i % columns; const row = Math.floor(i / columns);
-        const x = 42 + col * (cellW + gap); const top = gridTop + row * (cellH + gap);
-        doc.roundedRect(x, top, cellW, cellH, 5).lineWidth(0.7).strokeColor('#cbd5e1').stroke();
-        const filePath = receiptPath(item.storageName);
-        try { doc.image(filePath, x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' }); }
+      doc.addPage().font('Helvetica');
+      doc.fontSize(12).fillColor(NAVY).text(`${travel.travelNo} - Bukti Pengeluaran`, LEFT, 30);
+      doc.fontSize(8).fillColor('#64748b').text(`Halaman ${Math.floor(offset / perPage) + 1} dari ${Math.ceil(receipts.length / perPage)}`, LEFT, 47);
+      receipts.slice(offset, offset + perPage).forEach((item, i) => {
+        const x = LEFT + (i % columns) * (cellW + gap);
+        const top = gridTop + Math.floor(i / columns) * (cellH + gap);
+        doc.roundedRect(x, top, cellW, cellH, 5).lineWidth(0.7).stroke(RULE);
+        try { doc.image(receiptPath(item.storageName), x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' }); }
         catch { doc.fontSize(9).fillColor('#b91c1c').text('Gambar bukti tidak dapat dibaca', x + 10, top + 20, { width: cellW - 20 }); }
         const metaY = top + cellH - 48;
-        doc.moveTo(x + 8, metaY - 6).lineTo(x + cellW - 8, metaY - 6).strokeColor('#e2e8f0').stroke();
-        doc.fontSize(8).fillColor('#0f172a').text(`${item.expense.category} · ${item.expense.description ?? ''}`, x + 8, metaY, { width: cellW - 16, height: 20, ellipsis: true });
-        doc.fontSize(8).fillColor('#475569').text(`${new Date(item.expense.expenseDate).toLocaleDateString('id-ID')} · Rp ${Number(item.expense.amount).toLocaleString('id-ID')}`, x + 8, metaY + 20, { width: cellW - 16 });
-      }
+        doc.moveTo(x + 8, metaY - 6).lineTo(x + cellW - 8, metaY - 6).stroke('#e2e8f0');
+        const { expense } = item;
+        doc.fontSize(8).fillColor(DARK).text(`${labels[expense.category]}: ${expense.description}`, x + 8, metaY, { width: cellW - 16, height: 20, ellipsis: true });
+        doc.fillColor('#475569').text(`${expense.expenseDate.toLocaleDateString('id-ID', { timeZone: 'UTC' })}, Rp ${number(expense.amount.toNumber())}`, x + 8, metaY + 20, { width: cellW - 16, height: 10, ellipsis: true });
+      });
     }
-    doc.end();
-    return finished;
   }
 }

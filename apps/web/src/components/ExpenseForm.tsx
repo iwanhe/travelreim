@@ -1,6 +1,6 @@
 'use client';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { api, categories, Category, errorText, Expense, Receipt, receiptUrl, shrinkPhoto, Trip } from '@/lib/api';
+import { api, categories, Category, errorText, Expense, quantities, Receipt, receiptUrl, shrinkPhoto, Trip } from '@/lib/api';
 import { dateOnly, formatAmount, parseAmount, toAmountInput, today } from '@/lib/format';
 import { Sheet } from './Sheet';
 
@@ -12,6 +12,7 @@ export function ExpenseForm({ trip, expense, onClose, onChanged }: { trip: Trip;
   const start = dateOnly(trip.startDate), end = dateOnly(trip.endDate), now = today();
   const [category, setCategory] = useState<Category>(expense?.category ?? 'MEAL');
   const [amount, setAmount] = useState(expense ? toAmountInput(expense.amount) : '');
+  const [quantity, setQuantity] = useState(expense?.quantity ? toAmountInput(expense.quantity) : '');
   const [description, setDescription] = useState(expense?.description ?? '');
   const [merchant, setMerchant] = useState(expense?.merchant ?? '');
   const [expenseDate, setExpenseDate] = useState(expense ? dateOnly(expense.expenseDate) : now < start ? start : now > end ? end : now);
@@ -45,7 +46,7 @@ export function ExpenseForm({ trip, expense, onClose, onChanged }: { trip: Trip;
     setError(''); setProgress('Menyimpan…');
     let left = photos;
     try {
-      const body = { category, amount: parseAmount(amount), description: description.trim(), merchant: merchant.trim(), expenseDate };
+      const body = { category, quantity: (quantities[category] && parseAmount(quantity)) || null, amount: parseAmount(amount), description: description.trim(), merchant: merchant.trim(), expenseDate };
       if (savedId.current) await api('PATCH', `/expenses/${savedId.current}`, body);
       else savedId.current = (await api<Expense>('POST', `/travels/${trip.id}/expenses`, body)).id;
       for (const photo of photos) {
@@ -98,6 +99,7 @@ export function ExpenseForm({ trip, expense, onClose, onChanged }: { trip: Trip;
             <input inputMode="decimal" value={amount} onChange={e => setAmount(formatAmount(e.target.value))} required pattern=".*[1-9].*" title="Isi nominal lebih dari 0" placeholder="125.000" autoComplete="off" autoFocus={!expense} />
           </span>
         </label>
+        {quantities[category] && <label>{quantities[category]}<input inputMode="decimal" value={quantity} onChange={e => setQuantity(formatAmount(e.target.value))} required={category === 'HOTEL'} pattern=".*[1-9].*" title="Isi angka lebih dari 0" autoComplete="off" /></label>}
         <label>Keterangan<input value={description} onChange={e => setDescription(e.target.value)} required pattern=".*\S.*" title="Isi keterangan" placeholder="Makan siang" /></label>
         <div className="pair">
           <label>Tanggal<input type="date" value={expenseDate} onChange={e => setExpenseDate(e.target.value)} required /></label>

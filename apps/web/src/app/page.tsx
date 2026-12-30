@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { ProfileForm } from '@/components/ProfileForm';
 import { TripForm } from '@/components/TripForm';
 import { api, ApiError, errorText, statuses, Trip } from '@/lib/api';
 import { dateRange, rupiah, total } from '@/lib/format';
@@ -10,6 +11,7 @@ export default function Trips() {
   const router = useRouter();
   const [trips, setTrips] = useState<Trip[]>();
   const [error, setError] = useState('');
+  const [editingProfile, setEditingProfile] = useState(false);
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
@@ -26,7 +28,7 @@ export default function Trips() {
   const unpaid = trips?.filter(t => t.status !== 'PAID') ?? [];
   return (
     <main className="page">
-      <header className="bar"><span className="brand">TRAVELREIM</span><button className="quiet" onClick={logout}>Keluar</button></header>
+      <header className="bar"><span className="brand">TRAVELREIM</span><nav><button className="quiet" onClick={() => setEditingProfile(true)}>Data karyawan</button><button className="quiet" onClick={logout}>Keluar</button></nav></header>
       {error && <div className="error" role="alert">{error} <button className="quiet" onClick={load}>Coba lagi</button></div>}
       {!trips && !error && <p className="muted" role="status">Memuat perjalanan…</p>}
       {trips && <>
@@ -46,7 +48,8 @@ export default function Trips() {
             </ul>}
         <div className="dock"><button className="primary" onClick={() => setAdding(true)}>Perjalanan baru</button></div>
       </>}
-      {adding && <TripForm onClose={() => setAdding(false)} onSaved={trip => router.push(`/trips/${trip.id}`)} />}
+      {editingProfile && <ProfileForm onClose={() => setEditingProfile(false)} />}
+      {adding && <TripForm lastOrigin={trips?.[0]?.origin} onClose={() => setAdding(false)} onSaved={trip => router.push(`/trips/${trip.id}`)} />}
     </main>
   );
 }
