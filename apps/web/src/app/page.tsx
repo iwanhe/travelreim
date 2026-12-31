@@ -46,6 +46,7 @@ export default function Trips() {
                 <span className="status" data-status={trip.status}>{statuses[trip.status]}</span>
               </Link></li>))}
             </ul>}
+        {trips.length > 0 && <p className="backup"><a className="quiet" href="/api/backup" download>Unduh cadangan</a> <span className="muted">Semua data dan foto dalam satu file ZIP. Simpan di Google Drive atau laptop.</span></p>}
         <div className="dock"><button className="primary" onClick={() => setAdding(true)}>Perjalanan baru</button></div>
       </>}
       {editingProfile && <ProfileForm onClose={() => setEditingProfile(false)} />}
