@@ -200,6 +200,27 @@ describe('personal reimbursement', () => {
     await http().get('/api/travels').set('Cookie', `${tokens.me}x`).expect(401);
   });
 
+  it('creates one account with the setup code, and only one', async () => {
+    const prisma = app.get(PrismaService);
+    const account = { code: 'the-setup-code', name: 'Baru', email: 'baru@example.com', password: 'a-long-password' };
+    const setup = (body: object) => http().post('/api/auth/setup').set('X-Forwarded-For', '203.0.113.50').send(body);
+    await setup(account).expect(403); // no SETUP_CODE configured
+    process.env.SETUP_CODE = 'the-setup-code';
+    await setup(account).expect(403); // accounts exist
+    await prisma.travelRequest.deleteMany();
+    await prisma.user.deleteMany();
+    await setup({ ...account, code: 'wrong' }).expect(403);
+    await setup({ ...account, password: 'short' }).expect(400);
+    const cookie = (await setup(account).expect(204)).headers['set-cookie'][0].split(';')[0];
+    expect((await http().get('/api/profile').set('Cookie', cookie).expect(200)).body.name).toBe('Baru');
+    await setup({ ...account, email: 'kedua@example.com' }).expect(403);
+    delete process.env.SETUP_CODE;
+  });
+
+  it('reports whether database, storage and PDF work', async () => {
+    expect((await http().get('/api/health').expect(200)).body).toEqual({ status: 'ok', checks: { database: true, storage: true, pdf: true } });
+  });
+
   it('limits login attempts per client address', async () => {
     const attempt = (ip: string) => http().post('/api/auth/login').set('X-Forwarded-For', ip).send({ email: 'me@example.com', password: 'wrong-password' });
     for (let i = 0; i < 10; i++) await attempt('203.0.113.7').expect(401);

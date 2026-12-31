@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import sharp from 'sharp';
 import { ClaimForm, ClaimTravel, claimForm, components } from './claim-form';
-import { receiptPath } from './storage.service';
+import { StorageService } from './storage.service';
 
 type Doc = InstanceType<typeof PDFDocument>;
 type Style = { fill?: string; color?: string; bold?: boolean; italic?: boolean; size?: number; align?: 'left' | 'center' | 'right'; top?: boolean; border?: boolean };
@@ -12,6 +13,14 @@ const number = (value: number) => value.toLocaleString('id-ID', { maximumFractio
 
 @Injectable()
 export class PdfService {
+  constructor(private storage: StorageService) {}
+
+  /** Throws when PDFKit cannot load its fonts or Sharp cannot process images. */
+  async check(): Promise<void> {
+    new PDFDocument().font('Helvetica-Bold').font('Helvetica-Oblique').font('Helvetica');
+    await sharp({ create: { width: 1, height: 1, channels: 3, background: '#fff' } }).jpeg().toBuffer();
+  }
+
   async generate(travel: ClaimTravel, perPage: number): Promise<Buffer> {
     if (![2, 4, 6].includes(perPage)) throw new Error('perPage must be 2, 4, or 6');
     const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: `LPJ ${travel.travelNo}`, Author: 'TRAVELREIM' } });
@@ -19,7 +28,7 @@ export class PdfService {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
     const finished = new Promise<Buffer>((resolve, reject) => { doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
     this.form(doc, claimForm(travel));
-    this.receipts(doc, travel, perPage);
+    await this.receipts(doc, travel, perPage);
     doc.end();
     return finished;
   }
@@ -92,7 +101,7 @@ export class PdfService {
     signature(18, `( ${form.employee} )`, `( ${form.approver} )`);
   }
 
-  private receipts(doc: Doc, travel: ClaimTravel, perPage: number) {
+  private async receipts(doc: Doc, travel: ClaimTravel, perPage: number) {
     const receipts = travel.expenses.flatMap(expense => expense.receipts.map(receipt => ({ ...receipt, expense })));
     const labels = Object.fromEntries(components.map(c => [c.category, c.label]));
     const columns = perPage === 2 ? 1 : 2;
@@ -102,16 +111,25 @@ export class PdfService {
     const gridHeight = doc.page.height - doc.page.margins.bottom - gridTop;
     const cellW = (WIDTH - gap * (columns - 1)) / columns;
     const cellH = (gridHeight - gap * (rows - 1)) / rows;
+    // About 200 dpi at the printed size. Keeps the file small enough to mail, and for Vercel to return.
+    const longestSide = { 2: 1400, 4: 1100, 6: 900 }[perPage]!;
+    const load = async (storageName: string) => {
+      const image = await this.storage.read(storageName);
+      return image && sharp(image).resize(longestSide, longestSide, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer().catch(() => null);
+    };
     for (let offset = 0; offset < receipts.length; offset += perPage) {
+      const items = receipts.slice(offset, offset + perPage);
+      const images = await Promise.all(items.map(item => load(item.storageName)));
       doc.addPage().font('Helvetica');
       doc.fontSize(12).fillColor(NAVY).text(`${travel.travelNo} - Bukti Pengeluaran`, LEFT, 30);
       doc.fontSize(8).fillColor('#64748b').text(`Halaman ${Math.floor(offset / perPage) + 1} dari ${Math.ceil(receipts.length / perPage)}`, LEFT, 47);
-      receipts.slice(offset, offset + perPage).forEach((item, i) => {
+      items.forEach((item, i) => {
         const x = LEFT + (i % columns) * (cellW + gap);
         const top = gridTop + Math.floor(i / columns) * (cellH + gap);
         doc.roundedRect(x, top, cellW, cellH, 5).lineWidth(0.7).stroke(RULE);
-        try { doc.image(receiptPath(item.storageName), x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' }); }
-        catch { doc.fontSize(9).fillColor('#b91c1c').text('Gambar bukti tidak dapat dibaca', x + 10, top + 20, { width: cellW - 20 }); }
+        const image = images[i];
+        if (image) doc.image(image, x + 8, top + 8, { fit: [cellW - 16, cellH - 68], align: 'center', valign: 'center' });
+        else { doc.fontSize(9).fillColor('#b91c1c').text('Gambar bukti tidak dapat dibaca', x + 10, top + 20, { width: cellW - 20 }); }
         const metaY = top + cellH - 48;
         doc.moveTo(x + 8, metaY - 6).lineTo(x + cellW - 8, metaY - 6).stroke('#e2e8f0');
         const { expense } = item;

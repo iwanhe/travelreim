@@ -1,10 +1,11 @@
 # API Contract
 
-All endpoints are prefixed with `/api`. Everything except login and health requires the session cookie set by login (HttpOnly, SameSite=Strict) and only reaches your own data; anything else returns 404.
+All endpoints are prefixed with `/api`. Everything except login, setup and health requires the session cookie set by login (HttpOnly, SameSite=Strict) and only reaches your own data; anything else returns 404.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /health | Health check (public) |
+| GET | /health | Checks database, photo storage and PDF; 503 when one fails (public) |
+| POST | /auth/setup | Creates the first account with `SETUP_CODE`; works once (public) |
 | POST | /auth/login | Login (public, 10 attempts per minute per address) |
 | POST | /auth/logout | Logout (public) |
 | GET, PATCH | /profile | Employee details for the claim form |

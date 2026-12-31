@@ -56,3 +56,14 @@ Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-design.md`](d
 
 ## Important
 This is still an MVP starter, not a certified production system. Complete the production readiness gates in the blueprint before storing real financial/employee data.
+
+## Vercel and Neon
+
+Two Vercel projects from this repository, both in region `sin1`, and one Neon database in Singapore:
+
+| Project | Root directory | Environment variables (production) |
+|---|---|---|
+| API (preset NestJS) | `apps/api` | `DATABASE_URL` (direct, not pooled), `JWT_SECRET`, `JWT_EXPIRES_IN`, `SETUP_CODE`, and a connected **private** Blob store |
+| Web (preset Next.js) | `apps/web` | `API_URL` = address of the API project |
+
+Every production build of the API runs the pending migrations. Open `/setup` on the web address once to create the account, then remove `SETUP_CODE`. Without a Blob store, photos are kept on disk in `STORAGE_ROOT`, as on a normal server.
