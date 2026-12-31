@@ -15,8 +15,8 @@ Windows 11 laptop (2 GB free)
   optional VS Code Remote-SSH (recommended)
           | SSH / Git push
           v
-GitHub main + Actions CI/CD
-          | SSH deploy trigger
+GitHub main + Actions CI
+          | git pull, started on the server
           v
 OCI Ubuntu ARM64 VM (existing OCI environment)
   Nginx :80/:443 or Cloudflare Tunnel
@@ -48,7 +48,7 @@ sudo chown -R travelreim:travelreim /opt/travelreim /var/lib/travelreim
 sudo chmod 750 /var/lib/travelreim /var/lib/travelreim/receipts
 ```
 
-Create PostgreSQL role/database with a strong unique password; bind PostgreSQL to `127.0.0.1` only. Create `/etc/travelreim/api.env` and `/etc/travelreim/web.env` from `.env.example`; set `DATABASE_URL`, a cryptographically random `JWT_SECRET`, exact `WEB_ORIGIN`, and public API URL. Files must be owned by root and mode `600`.
+Create PostgreSQL role/database with a strong unique password; bind PostgreSQL to `127.0.0.1` only. Create `/etc/travelreim/api.env` from `.env.example`; set `DATABASE_URL`, a cryptographically random `JWT_SECRET`. Files must be owned by root and mode `600`.
 
 ```bash
 sudo chown root:root /etc/travelreim/*.env
@@ -57,8 +57,8 @@ sudo chmod 600 /etc/travelreim/*.env
 
 ## 5. Deployment
 1. Push source to GitHub `main`; Actions runs CI.
-2. Provision SSH deploy key for GitHub Actions as repository secrets: `OCI_HOST`, `OCI_USER`, `OCI_SSH_PRIVATE_KEY`. Restrict that account/key to the deployment host and protect `main` with required CI review.
-3. Clone repository to `/opt/travelreim`; install workspace dependencies on OCI (`npm ci` after generating and committing the root lockfile, or `npm install` for initial bootstrap).
+2. Protect `main` with required CI. GitHub has no SSH access to the server; deployment is started on the server itself.
+3. Clone repository to `/opt/travelreim`; install workspace dependencies on OCI (`npm ci`).
 4. Copy service files from `deploy/` into `/etc/systemd/system/`; configure Nginx with the real hostname; enable services.
 5. Run Prisma migrations with `prisma migrate deploy`; do not use `prisma db push` in production. Ensure migration history exists and is committed.
 6. Deploy via `scripts/deploy-oci.sh`; validate API health and web response.
@@ -78,7 +78,7 @@ sudo systemctl enable --now travelreim-api travelreim-web
 - Persistent root: `/var/lib/travelreim`; receipts are not in the repository, web root, or laptop.
 - Database stores receipt metadata only: generated storage name, original display name, MIME, byte size, SHA-256 and expense relation.
 - Validate file signature and decode/re-encode images server-side; strip EXIF; generate random names; limit count and size; clean temporary files if database writes fail.
-- Implement authenticated receipt download endpoint with ownership/role checks; never map the receipt directory as static public content.
+- Implement authenticated receipt download endpoint with ownership checks; never map the receipt directory as static public content.
 - Encrypt backups; test restore; consider malware scanning and immutable audit events before broader production use.
 
 ## 7. A4 PDF
@@ -96,5 +96,5 @@ PDFKit generates A4 directly in Node.js; no headless browser is required. Summar
 - Avoid downloading receipt archives or generated PDFs in bulk; view/print them through the app.
 - Keep only one working copy and prune obsolete downloads. Ensure Windows has adequate free space for updates; 2 GB is critically low, so free additional space before major Windows updates.
 
-## 10. Production readiness gates
-Before real employee/finance data: complete role/ownership authorization tests, secure receipt download, login/upload rate limits, password reset and session lifecycle, approval state machine + audit trail, CSRF strategy if cookie auth, HTTPS, secret rotation, DB migrations, encrypted offsite backups and restore test, monitoring/alerting, dependency/security scans, and user acceptance testing. Demo credentials must never be used in production.
+## 10. Before storing real receipts
+HTTPS, database migrations applied, encrypted offsite backups with a tested restore, and disk monitoring. See the design document for the remaining stages.

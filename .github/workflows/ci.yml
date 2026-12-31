@@ -4,16 +4,39 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+permissions:
+  contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The server is ARM64 (OCI Ampere A1), so test there as well as on x64.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: travelreim_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -d travelreim_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/travelreim_test?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       - run: npm run prisma:generate --workspace=travelreim-api
+      - run: npm run prisma:migrate:deploy --workspace=travelreim-api
+      - run: npm test --workspace=travelreim-api
       - run: npm run build --workspace=travelreim-api
+      - name: systemd entry point exists
+        run: test -f apps/api/dist/main.js
       - run: npm run build --workspace=travelreim-web
+      - run: npx playwright install --with-deps chromium
+      - run: npm test --workspace=travelreim-web

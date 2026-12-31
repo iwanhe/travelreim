@@ -1,45 +1,29 @@
 # API Contract
 
-All endpoints are prefixed with `/api`. Protected routes require `Authorization: Bearer <JWT>`.
+All endpoints are prefixed with `/api`. Everything except login and health requires the session cookie set by login (HttpOnly, SameSite=Strict) and only reaches your own data; anything else returns 404.
 
-| Method | Endpoint | Role | Purpose |
-|---|---|---|---|
-| POST | /auth/login | Public | Login |
-| GET | /travels | All | List visible requests |
-| POST | /travels | Employee | Create travel |
-| GET | /travels/:id | Authorized | Detail |
-| POST | /travels/:id/expenses | Employee owner | Add expense |
-| POST | /expenses/:id/receipts | Employee owner | Upload image receipts |
-| POST | /travels/:id/submit | Employee owner | Submit |
-| POST | /travels/:id/approve | Manager/Finance | Approve current stage |
-| POST | /travels/:id/request-revision | Manager/Finance | Return for correction |
-| POST | /travels/:id/mark-paid | Finance | Mark paid |
-| GET | /travels/:id/pdf?perPage=4 | Authorized | Generate PDF |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /health | Health check (public) |
+| POST | /auth/login | Login (public, 10 attempts per minute per address) |
+| POST | /auth/logout | Logout (public) |
+| GET, PATCH | /profile | Employee details for the claim form |
+| GET, POST | /travels | List or create trips |
+| GET, PATCH, DELETE | /travels/:id | Read, edit or delete a trip |
+| POST | /travels/:id/expenses | Add an expense |
+| PATCH, DELETE | /expenses/:id | Edit or delete an expense |
+| POST | /expenses/:id/receipts | Upload receipts: multipart field `files`, up to 10 images of 8 MB, JPEG/PNG/WebP |
+| GET | /receipts/:id/file | View a receipt; `?thumb=1` returns a 240 px square |
+| DELETE | /receipts/:id | Delete a receipt |
+| GET | /travels/:id/pdf?perPage=2\|4\|6 | Claim form and receipts as PDF (default 4 per page) |
+| GET | /travels/:id/xlsx | Claim form as Excel |
 
-## Create travel
-```json
-{
-  "destination": "Semarang",
-  "purpose": "Site visit",
-  "startDate": "2026-12-27",
-  "endDate": "2026-12-29",
-  "approvalMode": "MANAGER_FINANCE"
-}
-```
+Trip: `{"destination":"Semarang","purpose":"Site visit","startDate":"2026-12-27","endDate":"2026-12-29"}`
 
-## Add expense
-```json
-{
-  "category": "MEAL",
-  "expenseDate": "2026-12-27",
-  "merchant": "Restaurant",
-  "description": "Lunch",
-  "amount": "125000"
-}
-```
+Expense: `{"category":"MEAL","expenseDate":"2026-12-27","merchant":"Restaurant","description":"Lunch","amount":"125000"}`. `merchant` and `quantity` are optional. `category` is `TRANSPORT`, `HOTEL`, `LOCAL_TRANSPORT`, `MEAL`, `LAUNDRY` or `FUEL`; `quantity` means nights, days or litres.
 
-## Upload
-Multipart form-data field `files`, up to 10 image files per request.
+Optional trip fields for the claim form: `origin`, `startTime` and `endTime` (`HH:mm`), `travelType` (`WITHOUT_BREAKFAST` or `WITH_BREAKFAST`), `requestNo`, `notice`, `notes`, and the daily caps `mealCap` and `laundryCap`.
 
-## PDF
-`GET /api/travels/{id}/pdf?perPage=2|4|6`
+Trips include `claim`: the amounts after the caps. A daily cap times the days of the trip is one budget for the whole trip.
+
+Status is a personal note, not an approval: `PATCH /travels/:id` with `{"status":"DRAFT|SUBMITTED|PAID"}`, in any direction.

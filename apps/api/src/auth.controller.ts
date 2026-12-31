@@ -1,9 +1,12 @@
-import { Body, Controller, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 import * as bcrypt from 'bcrypt';
+import { Response } from 'express';
 import { PrismaService } from './prisma.service';
 import { Public } from './public.decorator';
+import { sessionCookie } from './session';
 
 class LoginDto {
   @IsEmail() email!: string;
@@ -15,13 +18,24 @@ export class AuthController {
   constructor(private prisma: PrismaService, private jwt: JwtService) {}
 
   @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
-  async login(@Body() body: LoginDto) {
+  @HttpCode(204)
+  async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
     const user = await this.prisma.user.findUnique({ where: { email: body.email } });
-    if (!user || !user.active || !(await bcrypt.compare(body.password, user.passwordHash))) {
+    if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role, email: user.email });
-    return { accessToken, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+    const token = await this.jwt.signAsync({ sub: user.id });
+    const { exp } = this.jwt.decode<{ exp: number }>(token);
+    res.cookie(sessionCookie.name, token, { ...sessionCookie.options, expires: new Date(exp * 1000) });
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie(sessionCookie.name, sessionCookie.options);
   }
 }

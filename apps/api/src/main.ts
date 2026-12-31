@@ -1,14 +1,12 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import helmet from 'helmet';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { configureApp } from './configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
-  app.use(helmet());
-  app.enableCors({ origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'], credentials: true });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
-  await app.listen(process.env.PORT ?? 4000, '0.0.0.0');
+  if ((process.env.JWT_SECRET ?? '').length < 32) throw new Error('JWT_SECRET must have at least 32 characters');
+  const app = configureApp(await NestFactory.create<NestExpressApplication>(AppModule));
+  // Only Nginx on the same host may reach the API directly.
+  await app.listen(process.env.PORT ?? 4000, '127.0.0.1');
 }
 bootstrap();
