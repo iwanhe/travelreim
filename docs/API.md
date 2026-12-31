@@ -18,6 +18,7 @@ All endpoints are prefixed with `/api`. Everything except login, setup and healt
 | DELETE | /receipts/:id | Delete a receipt |
 | GET | /travels/:id/pdf?perPage=2\|4\|6 | Claim form and receipts as PDF (default 4 per page) |
 | GET | /travels/:id/xlsx | Claim form as Excel |
+| GET | /backup | ZIP with all your data and photos, streamed |
 
 Trip: `{"destination":"Semarang","purpose":"Site visit","startDate":"2026-12-27","endDate":"2026-12-29"}`
 

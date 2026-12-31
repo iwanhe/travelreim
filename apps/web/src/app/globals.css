@@ -44,6 +44,8 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .brand { font-weight: 750; font-stretch: 112%; }
 .headline { margin-bottom: 20px; }
 .headline p { margin-top: 6px; }
+.backup { margin-top: 20px; max-width: 46ch; }
+.backup .quiet { display: flex; width: fit-content; }
 .empty { padding: 28px 0; max-width: 34ch; font-size: 1.125rem; }
 .error { background: #fbe3e9; color: var(--alert); padding: 12px 14px; border-radius: 6px; margin-bottom: 14px; }
 .notice { background: var(--yellow); padding: 10px 14px; border-radius: 6px; margin-bottom: 18px; }
@@ -52,7 +54,7 @@ label:has(input:focus-visible) > input[type='radio'], label:has(input:focus-visi
 .trips li + li { border-top: 1px solid var(--rule); }
 .trips a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 16px; color: inherit; text-decoration: none; }
 .trip-name { font-size: 1.1875rem; font-weight: 650; overflow-wrap: anywhere; }
-.trip-total { font-size: 1.1875rem; }
+.trip-total { font-size: 1.1875rem; text-align: right; }
 .status { justify-self: end; font-size: 0.875rem; font-weight: 600; padding: 2px 9px; border-radius: 4px; border: 1.5px solid var(--rule); }
 .status[data-status='SUBMITTED'] { background: var(--yellow); border-color: var(--yellow); }
 .status[data-status='PAID'] { background: var(--pen); border-color: var(--pen); color: #fff; }

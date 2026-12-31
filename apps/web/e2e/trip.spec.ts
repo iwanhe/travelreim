@@ -167,3 +167,12 @@ test('asks before discarding an unsaved expense', async ({ page }, info) => {
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Keterangan', { exact: true })).toBeVisible();
 });
+
+test('downloads a backup', async ({ page }, info) => {
+  await newTrip(page, `Demak ${info.project.name}`);
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Unduh cadangan' });
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  expect(download.suggestedFilename()).toMatch(/^TRAVELREIM-cadangan-.*\.zip$/);
+  expect(await download.failure()).toBeNull();
+});

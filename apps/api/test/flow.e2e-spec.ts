@@ -6,12 +6,14 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
+import JSZip from 'jszip';
 import request from 'supertest';
 
 process.env.JWT_SECRET = 'test-only-secret-test-only-secret';
 process.env.STORAGE_ROOT = mkdtempSync(join(tmpdir(), 'travelreim-e2e-'));
 
 import { AppModule } from '../src/app.module';
+import { BackupService } from '../src/backup.service';
 import { configureApp } from '../src/configure-app';
 import { PrismaService } from '../src/prisma.service';
 
@@ -198,6 +200,67 @@ describe('personal reimbursement', () => {
     const logout = await http().post('/api/auth/logout').expect(204);
     expect(logout.headers['set-cookie'][0]).toMatch(/^travelreim_session=;.*1970/);
     await http().get('/api/travels').set('Cookie', `${tokens.me}x`).expect(401);
+  });
+
+  it('downloads a backup that restores everything into an empty account', async () => {
+    const prisma = app.get(PrismaService);
+    const { id: ownerId } = await prisma.user.findUniqueOrThrow({ where: { email: 'me@example.com' } });
+    await prisma.travelRequest.deleteMany();
+    const travel = await newTravel();
+    // Together above Vercel's 4.5 MB limit for responses that are not streamed.
+    const noise = () => sharp({ create: { width: 1500, height: 1500, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).jpeg({ quality: 95 }).toBuffer();
+    for (let i = 0; i < 4; i++) {
+      const expense = (await addExpense(travel.id, { description: `Makan ${i}`, amount: `${1000 + i}.50` }).expect(201)).body;
+      await upload(expense.id, await noise(), 'image/jpeg').expect(201);
+    }
+    const state = async () => (await http().get('/api/travels').set(as()).expect(200)).body;
+    const photo = async (trips: any[]) => (await http().get(`/api/receipts/${trips[0].expenses[0].receipts[0].id}/file`).set(as()).expect(200)).body;
+    const download = (who?: string) => http().get('/api/backup').set(who ? as(who) : {}).buffer().parse((res, done) => {
+      const parts: Buffer[] = [];
+      res.on('data', part => parts.push(part)).on('end', () => done(null, Buffer.concat(parts)));
+    });
+
+    await download().expect(401);
+    const zip = await download('me').expect(200);
+    expect(zip.headers['content-disposition']).toMatch(/TRAVELREIM-cadangan-\d{4}-\d\d-\d\d\.zip/);
+    expect(zip.headers['transfer-encoding']).toBe('chunked');
+    expect(zip.body.length).toBeGreaterThan(4.5 * 1024 * 1024);
+    const opened = await JSZip.loadAsync(zip.body, { checkCRC32: true });
+    expect(await opened.file('BACA-SAYA.txt')!.async('string')).toContain('4 dari 4 foto');
+    expect(await opened.file('data.json')!.async('string')).not.toMatch(/passwordHash|\$2b\$/);
+    const others = await JSZip.loadAsync((await download('other').expect(200)).body);
+    expect(Object.keys(others.files).filter(name => name.startsWith('foto/'))).toEqual([]);
+
+    const before = await state(), photoBefore = await photo(before);
+    const backup = app.get(BackupService);
+    await expect(backup.restore(ownerId, zip.body)).rejects.toThrow('already has trips');
+    await http().delete(`/api/travels/${travel.id}`).set(as()).expect(204);
+    const left = files();
+
+    // A damaged photo stops the restore and leaves nothing behind.
+    const path = Object.keys(opened.files).filter(name => name.endsWith('.jpg')).pop()!;
+    opened.file(path, Buffer.from('damaged'));
+    await expect(backup.restore(ownerId, await opened.generateAsync({ type: 'nodebuffer' }))).rejects.toThrow('Damaged photo');
+    expect([files(), (await state()).length]).toEqual([left, 0]);
+
+    expect(await backup.restore(ownerId, zip.body)).toEqual({ travels: 1, photos: 4, missing: [] });
+    const after = await state();
+    const comparable = (trips: any[]) => JSON.parse(JSON.stringify(trips, (key, value) => ['storageName', 'updatedAt'].includes(key) ? undefined : value));
+    expect(comparable(after)).toEqual(comparable(before));
+    expect((await photo(after)).equals(photoBefore)).toBe(true);
+  }, 60_000);
+
+  it('completes a backup when a photo is gone, and says which', async () => {
+    const [travel] = (await http().get('/api/travels').set(as()).expect(200)).body;
+    const gone = travel.expenses[0].receipts[0].storageName;
+    rmSync(join(process.env.STORAGE_ROOT!, 'receipts', gone));
+    const zip = await http().get('/api/backup').set(as()).buffer().parse((res, done) => {
+      const parts: Buffer[] = [];
+      res.on('data', part => parts.push(part)).on('end', () => done(null, Buffer.concat(parts)));
+    }).expect(200);
+    const text = await (await JSZip.loadAsync(zip.body)).file('BACA-SAYA.txt')!.async('string');
+    expect(text).toContain('3 dari 4 foto');
+    expect(text).toContain(gone);
   });
 
   it('creates one account with the setup code, and only one', async () => {

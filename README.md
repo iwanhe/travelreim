@@ -54,6 +54,17 @@ npm test --workspace=travelreim-web
 
 Design and roadmap: [`docs/superpowers/specs/2026-12-27-travelreim-design.md`](docs/superpowers/specs/2026-12-27-travelreim-uat-design.md).
 
+## Backup
+
+"Unduh cadangan" on the home page downloads one ZIP with all data and photos. To restore it, create an account on an empty installation, then run on a computer with this repository:
+
+```bash
+export DATABASE_URL='...' BLOB_READ_WRITE_TOKEN='...'   # on a normal server: STORAGE_ROOT instead of the token
+npm run backup:restore --workspace=travelreim-api -- "$PWD/TRAVELREIM-cadangan-2026-12-31.zip" you@example.com
+```
+
+It refuses an account that already has trips, and checks every photo.
+
 ## Important
 This is still an MVP starter, not a certified production system. Complete the production readiness gates in the blueprint before storing real financial/employee data.
 
