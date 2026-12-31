@@ -5,6 +5,7 @@ import { join } from 'path';
 import sharp from 'sharp';
 import { ClaimTravel } from '../src/claim-form';
 import { PdfService } from '../src/pdf.service';
+import { StorageService } from '../src/storage.service';
 
 const pageCount = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
 
@@ -36,18 +37,18 @@ describe('PdfService', () => {
 
   const cases = [2, 4, 6].flatMap(perPage => [0, 1, 4, 5, 6, 10, 12, 20].map(n => [n, perPage] as const));
   it.each(cases)('%i receipts at %i per page', async (n, perPage) => {
-    const pdf = await new PdfService().generate(travel(n), perPage);
+    const pdf = await new PdfService(new StorageService()).generate(travel(n), perPage);
     expect(pageCount(pdf)).toBe(1 + Math.ceil(n / perPage));
   });
 
   it('still renders when a receipt file is missing', async () => {
-    expect(pageCount(await new PdfService().generate(travel(4, 'missing.jpg'), 4))).toBe(2);
+    expect(pageCount(await new PdfService(new StorageService()).generate(travel(4, 'missing.jpg'), 4))).toBe(2);
   });
 
   it('keeps the form on one page when every field is as long as allowed', async () => {
     const long = 'Perjalanan dinas panjang '.repeat(8), notes = 'Keterangan yang panjang. '.repeat(40);
     const owner = { name: long, employeeNo: long, position: long, department: long, costCenter: long, approverName: long };
-    const pdf = await new PdfService().generate(travel(0, undefined, { owner, origin: long, destination: long, purpose: long, requestNo: long, notice: long + long, notes }), 4);
+    const pdf = await new PdfService(new StorageService()).generate(travel(0, undefined, { owner, origin: long, destination: long, purpose: long, requestNo: long, notice: long + long, notes }), 4);
     expect(pageCount(pdf)).toBe(1);
   });
 });
